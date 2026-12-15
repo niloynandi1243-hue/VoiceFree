@@ -17,6 +17,7 @@ import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.ResponseModality
+import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.SpeakerVoiceConfig
 import com.google.firebase.ai.type.SpeechConfig
@@ -60,6 +61,10 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "deadline exceeded"
 )
 
+private val CONCRETE_MOOD_NAMES = EmotionMood.entries
+    .filter { it != EmotionMood.AUTO }
+    .map { it.name }
+
 class AiVoiceService {
 
     data class PreparedPerformance(
@@ -76,8 +81,8 @@ class AiVoiceService {
             Write clean, ready-to-read spoken scripts only. Never add markdown headers,
             explanations, or commentary outside the script itself.
             Use natural human vocal cues sparingly when appropriate, such as [warmly],
-            [sighs softly], [laughs gently], [whispers], [voice trembling], [deep breath],
-            [excited], or [pause], while keeping the spoken text natural in its original language.
+            [sighs], [laughs], [whispers], [deep breath], [excited], or [short pause],
+            while keeping the spoken text natural in its original language.
             """.trimIndent()
         )
     }
@@ -86,7 +91,7 @@ class AiVoiceService {
         Firebase.ai.generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
-                maxOutputTokens = 1024
+                maxOutputTokens = 2048
                 thinkingConfig = thinkingConfig {
                     thinkingLevel = level
                 }
@@ -106,17 +111,45 @@ class AiVoiceService {
         createScriptModel(FALLBACK_SCRIPT_MODEL, ThinkingLevel.MINIMAL)
     }
 
-    private val jsonDirectorModel by lazy {
+    private val directorSchema by lazy {
+        Schema.obj(
+            properties = mapOf(
+                "detectedMood" to Schema.enumeration(
+                    values = CONCRETE_MOOD_NAMES,
+                    description = "Best matching human emotion mood for the voice performance"
+                ),
+                "isPromptInstruction" to Schema.boolean(
+                    description = "True if the user gave an instruction/request to write or tell something; false if they entered a ready script to read aloud"
+                ),
+                "spokenScript" to Schema.string(
+                    description = "The final natural spoken script in the target language with subtle inline audio cues like [sighs], [warmly], [whispers], or [short pause]"
+                ),
+                "actingNote" to Schema.string(
+                    description = "Concise one-sentence voice acting direction describing tone, breath, and emotional state"
+                )
+            )
+        )
+    }
+
+    private fun createDirectorModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
-            modelName = FALLBACK_SCRIPT_MODEL,
+            modelName = modelName,
             generationConfig = generationConfig {
-                maxOutputTokens = 768
                 responseMimeType = "application/json"
+                responseSchema = directorSchema
+                maxOutputTokens = 4096
                 thinkingConfig = thinkingConfig {
-                    thinkingLevel = ThinkingLevel.MINIMAL
+                    thinkingLevel = level
                 }
             }
         )
+
+    private val primaryDirectorModel by lazy {
+        createDirectorModel(PRIMARY_SCRIPT_MODEL, ThinkingLevel.LOW)
+    }
+
+    private val fallbackDirectorModel by lazy {
+        createDirectorModel(FALLBACK_SCRIPT_MODEL, ThinkingLevel.MINIMAL)
     }
 
     suspend fun prepareZeroFrictionPerformance(
@@ -144,61 +177,80 @@ class AiVoiceService {
         }
 
         val moodInstruction = if (requestedMood == EmotionMood.AUTO) {
-            "Analyze the text or prompt and choose the single best emotion from: NATURAL, JOYFUL, SAD_HEARTFELT, ROMANTIC_TENDER, EXCITED_AMAZED, ANGRY_INTENSE, FEARFUL_SUSPENSE, PEACEFUL_CALM, MOTIVATED_BOLD."
+            "Analyze the feeling, context, and emotional state of the user input and pick the single best detectedMood."
         } else {
-            "Use the requested emotion \"${requestedMood.name}\" (${requestedMood.prosodyDirective})."
+            "Set detectedMood to \"${requestedMood.name}\" and follow its emotional tone (${requestedMood.prosodyDirective})."
         }
 
         val dialogueRule = if (isMultiSpeaker) {
-            "If creating from a prompt, strictly format the dialogue using 'Speaker 1:' and 'Speaker 2:' prefixes."
+            "Format the spokenScript strictly as a two-speaker dialogue using 'Speaker 1:' and 'Speaker 2:' prefixes."
         } else {
             "Write a natural single-speaker voiceover without speaker prefixes."
         }
 
         val humanizeRule = if (autoHumanize) {
-            "Subtly weave in 1 to 3 natural human breath/expression cues like ellipses (…), [pause], [sighs softly], [warmly], [laughs gently], or [whispers] ONLY where a real human feels emotion or takes a breath."
+            "Subtly weave in 1 to 3 natural human expression tags such as [sighs], [warmly], [laughs], [whispers], [deep breath], [excited], or [short pause] and natural ellipses (…) ONLY where a real living human feels emotion or pauses to breathe."
         } else {
-            "Do not insert extra bracket tags unless the user already wrote them."
+            "Preserve the user's phrasing without adding extra bracket tags."
         }
 
         val directorPrompt = """
-            You are an ElevenLabs-style AI Voice Director. Your job is to turn ANY user input into an effortlessly lifelike human voice performance.
+            You are an ElevenLabs-style AI Voice Director. Turn ANY user input into an effortlessly lifelike human voice script.
 
-            Step 1: Decide if the user input is:
-            - "isPromptInstruction": true -> The user typed an instruction/idea asking you to create/tell/say something (e.g., "একটা দুঃখের গল্প বলো", "create a romantic birthday message", "বৃষ্টির রাত নিয়ে আবেগী কথা বলো", "speak in a calm voice about...", "make a 2-speaker podcast"). If true, write a vivid, deeply human 35-65 word spoken script in the requested/implied language (defaulting to ${language.label} if unspecified). $dialogueRule $humanizeRule
-            - "isPromptInstruction": false -> The user typed actual words, sentences, story, or dialogue meant to be spoken directly. Preserve ALL original words, meaning, and language verbatim, and $humanizeRule
+            Rule 1 (Prompt vs Script detection):
+            - Set isPromptInstruction = true when the user writes an idea, request, or prompt asking to create/tell/say something (e.g., "একটা দুঃখের গল্প বলো", "বৃষ্টির রাত নিয়ে আবেগী কথা বলো", "create a romantic message", "tell a suspense story", "make a 2-speaker podcast"). Write a vivid, deeply human 35-65 word spokenScript in the requested or implied language (default ${language.label} if unspecified). $dialogueRule $humanizeRule
+            - Set isPromptInstruction = false when the user writes actual dialogue, story lines, or sentences meant to be spoken directly. Keep all original words and language intact, and $humanizeRule
 
-            Step 2: $moodInstruction
-            Emotional intensity: ${intensity.label} — ${intensity.directive}
-
-            Step 3: Return STRICT JSON ONLY matching:
-            {
-              "detectedMood": "ONE_OF_THE_9_MOOD_ENUM_NAMES",
-              "isPromptInstruction": true or false,
-              "spokenScript": "ready-to-speak script text",
-              "actingNote": "concise 1-sentence human voice acting direction describing breath, tone, and feeling"
-            }
+            Rule 2 (Emotion):
+            $moodInstruction
+            Emotional depth: ${intensity.label} — ${intensity.directive}
 
             User input:
             $cleaned
         """.trimIndent()
 
+        val rawJson = try {
+            runWithFallback(
+                primary = primaryDirectorModel,
+                fallback = fallbackDirectorModel
+            ) { model ->
+                val buffer = StringBuilder()
+                model.generateContentStream(directorPrompt).collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) {
+                        buffer.append(delta)
+                    }
+                }
+                buffer.toString().trim()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) {
+                val msg = e.message.orEmpty().lowercase()
+                if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) {
+                    throw e
+                }
+            }
+            Log.w(TAG, "Director call failed; falling back to local emotion detection", e)
+            return PreparedPerformance(
+                spokenScript = cleaned,
+                resolvedMood = fallbackMood,
+                actingNote = fallbackMood.prosodyDirective,
+                wasGeneratedFromPrompt = false
+            )
+        }
+
+        if (rawJson.isBlank()) {
+            return PreparedPerformance(
+                spokenScript = cleaned,
+                resolvedMood = fallbackMood,
+                actingNote = fallbackMood.prosodyDirective,
+                wasGeneratedFromPrompt = false
+            )
+        }
+
         return try {
-            val response = withTimeout(12_000L) {
-                jsonDirectorModel.generateContent(directorPrompt)
-            }
-            val rawJson = response.text
-                ?.trim()
-                ?.removePrefix("```json")
-                ?.removePrefix("```")
-                ?.removeSuffix("```")
-                ?.trim()
-                .orEmpty()
-
-            if (rawJson.isBlank()) {
-                throw IllegalStateException("Empty director JSON")
-            }
-
             val obj = JSONObject(rawJson)
             val moodName = obj.optString("detectedMood", fallbackMood.name).trim().uppercase()
             val resolvedMood = if (requestedMood != EmotionMood.AUTO) {
@@ -220,10 +272,8 @@ class AiVoiceService {
                 actingNote = actingNote,
                 wasGeneratedFromPrompt = isPrompt
             )
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Zero-friction director fallback used", e)
+            Log.w(TAG, "Failed to parse director JSON; using original input", e)
             PreparedPerformance(
                 spokenScript = cleaned,
                 resolvedMood = fallbackMood,
@@ -247,7 +297,7 @@ class AiVoiceService {
             feeling "${targetMood.shortLabel}" (${targetMood.prosodyDirective}) at "${intensity.label}" intensity.
             Rules:
             - Keep the exact language (e.g., Bengali, English, Hindi) and all original meaning/words intact.
-            - Insert 1 to 4 natural human punctuation/vocal cues such as ellipses (…), [pause], [sighs softly],
+            - Insert 1 to 4 natural human punctuation/vocal cues such as ellipses (…), [short pause], [sighs],
               [warmly], [deep breath], or [whispers] ONLY where a real human speaker would breathe or feel emotion.
             - Return ONLY the prepared spoken text with no explanation or quotes.
 
@@ -255,16 +305,18 @@ class AiVoiceService {
             $cleaned
         """.trimIndent()
 
-        return try {
-            val response = withTimeout(12_000L) {
-                fastDirectorModel.generateContent(prompt)
+        return runWithFallback(
+            primary = primaryScriptModel,
+            fallback = fastDirectorModel
+        ) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                }
             }
-            response.text?.trim()?.takeIf { it.isNotBlank() } ?: cleaned
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Auto-humanize skipped due to error; using original text", e)
-            cleaned
+            buffer.toString().trim().ifBlank { cleaned }
         }
     }
 
@@ -282,12 +334,16 @@ class AiVoiceService {
         secondaryVoiceName: String? = null
     ): WavAudioUtils.AudioMetadata = withContext(Dispatchers.IO) {
         val effectiveMood = if (mood == EmotionMood.AUTO) detectEmotionLocally(text) else mood
-        val speechCfg = if (isMultiSpeaker && !secondaryVoiceName.isNullOrBlank()) {
+        val hasBothSpeakers = text.contains("Speaker 1:", ignoreCase = true) &&
+            text.contains("Speaker 2:", ignoreCase = true)
+        val useMultiSpeaker = isMultiSpeaker && !secondaryVoiceName.isNullOrBlank() && hasBothSpeakers
+
+        val speechCfg = if (useMultiSpeaker) {
             SpeechConfig(
                 multiSpeakerVoiceConfig = MultiSpeakerVoiceConfig(
                     listOf(
                         SpeakerVoiceConfig("Speaker 1", Voice(primaryVoiceName)),
-                        SpeakerVoiceConfig("Speaker 2", Voice(secondaryVoiceName))
+                        SpeakerVoiceConfig("Speaker 2", Voice(secondaryVoiceName!!))
                     )
                 )
             )
@@ -304,25 +360,28 @@ class AiVoiceService {
         )
 
         val sceneDirection = actingNote?.takeIf { it.isNotBlank() } ?: effectiveMood.prosodyDirective
-        val humanDirection = """
-            Emotional state / mood: ${effectiveMood.shortLabel} — $sceneDirection
-            Emotional depth: ${intensity.label} — ${intensity.directive}
-            Delivery style: ${style.promptDirective}
-            Realism guidance: Perform like a real living person—use natural breath rhythm, subtle emotional pitch inflections, heartfelt warmth, and organic micro-pauses on commas and ellipses. Never sound flat or robotic.
-        """.trimIndent()
-
-        val promptText = if (isMultiSpeaker && !secondaryVoiceName.isNullOrBlank()) {
+        val promptText = if (useMultiSpeaker) {
             """
-            $humanDirection
-            Perform the following two-speaker dialogue aloud naturally using Speaker 1 and Speaker 2:
+            # AUDIO PROFILE: Natural Human Conversation
+            ## DIRECTOR'S NOTES
+            Emotion: ${effectiveMood.shortLabel} — $sceneDirection
+            Intensity: ${intensity.label} — ${intensity.directive}
+            Style: ${style.promptDirective}
+            Performance: Deliver as two real living people speaking naturally with organic breath, heartfelt emotion, and realistic turn-taking. Perform only the lines under TRANSCRIPT.
 
+            #### TRANSCRIPT
             $text
             """.trimIndent()
         } else {
             """
-            $humanDirection
-            Perform the following text aloud naturally and emotionally verbatim:
+            # AUDIO PROFILE: Natural Human Voice
+            ## DIRECTOR'S NOTES
+            Emotion: ${effectiveMood.shortLabel} — $sceneDirection
+            Intensity: ${intensity.label} — ${intensity.directive}
+            Style: ${style.promptDirective}
+            Performance: Perform like a real living person speaking naturally with authentic breath, emotional warmth, subtle pitch inflection, and organic pauses. Speak only the lines under TRANSCRIPT verbatim.
 
+            #### TRANSCRIPT
             $text
             """.trimIndent()
         }
@@ -444,9 +503,15 @@ class AiVoiceService {
 
     private suspend fun <T> runWithFallback(
         block: suspend (GenerativeModel) -> T
+    ): T = runWithFallback(primaryScriptModel, fallbackScriptModel, block)
+
+    private suspend fun <T> runWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T
     ): T {
         try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryScriptModel) }
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
             Log.w(TAG, "Primary script model timed out; falling back to flash-lite", e)
@@ -458,6 +523,6 @@ class AiVoiceService {
             }
             Log.w(TAG, "Primary script model hit transient failure; falling back", e)
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackScriptModel) }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
 }

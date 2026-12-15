@@ -259,6 +259,7 @@ fun VoiceCraftApp(viewModel: MainViewModel) {
                                 onDownloadClip = { clip -> viewModel.downloadClipToStorage(context, clip) },
                                 onShareClip = { clip -> viewModel.shareClip(context, clip) },
                                 onDismissFeedback = viewModel::dismissSynthesisFeedback,
+                                onRetryOffline = viewModel::retryWithOfflineDevice,
                                 onOpenVoicesTab = { navigateToTab(ROUTE_VOICES) }
                             )
                         }

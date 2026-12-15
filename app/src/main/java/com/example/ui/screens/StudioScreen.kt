@@ -98,13 +98,12 @@ import com.example.ui.components.formatDurationMs
 
 private val EXPRESSION_CUES = listOf(
     "[warmly]",
-    "[sighs softly]",
-    "[laughs gently]",
-    "[voice trembling]",
+    "[sighs]",
+    "[laughs]",
     "[whispers]",
     "[deep breath]",
     "[excited]",
-    "[pause]"
+    "[short pause]"
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -137,6 +136,7 @@ fun StudioScreen(
     onDownloadClip: (GeneratedClipEntity) -> Unit,
     onShareClip: (GeneratedClipEntity) -> Unit,
     onDismissFeedback: () -> Unit,
+    onRetryOffline: () -> Unit,
     onOpenVoicesTab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -636,25 +636,43 @@ fun StudioScreen(
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = err.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = onDismissFeedback) {
-                                Icon(
-                                    imageVector = Icons.Filled.Clear,
-                                    contentDescription = "Dismiss error",
-                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = err.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                IconButton(onClick = onDismissFeedback) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "Dismiss error",
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                            if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
+                                OutlinedButton(
+                                    onClick = onRetryOffline,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.45f)),
+                                    modifier = Modifier.testTag("retry_offline_button")
+                                ) {
+                                    Text(
+                                        text = "Use Offline Device Voice",
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
                             }
                         }
                     }

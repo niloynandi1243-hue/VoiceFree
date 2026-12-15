@@ -88,7 +88,7 @@
     .btn-apk { background: linear-gradient(135deg, var(--violet), #7C3AED); color: #FFFFFF; padding: 12px 18px; font-size: 0.92rem; }
 
     textarea, input[type="search"] { width: 100%; background: #0D1320; color: var(--text); border: 1px solid var(--outline); border-radius: 14px; padding: 13px 14px; font-family: inherit; font-size: 0.96rem; outline: none; }
-    textarea { min-height: 150px; resize: vertical; }
+    textarea { min-height: 140px; resize: vertical; }
     textarea:focus, select:focus, input[type="search"]:focus { border-color: var(--cyan); }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -102,6 +102,8 @@
     .visualizer.active .v-bar { opacity: 1; animation: pulseBar 0.65s ease-in-out infinite alternate; }
     @keyframes pulseBar { from { transform: scaleY(0.42); } to { transform: scaleY(1.38); } }
     .status-text { font-size: 0.85rem; color: var(--muted); }
+    .generated-preview { display: none; background: #0D1320; border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 14px; padding: 12px 14px; flex-direction: column; gap: 8px; }
+    .generated-preview.show { display: flex; }
 
     .voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
     .voice-card { background: var(--surface); border: 1px solid var(--outline); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -145,22 +147,30 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <span class="card-title">Write Anything</span>
-            <div class="status-text" style="color:var(--cyan);">✨ অটো ইমোশন চালু — লিখলেই আবেগ বুঝে মানুষের মতো বলবে</div>
+            <span class="card-title">Write Text or Prompt</span>
+            <div class="status-text" style="color:var(--cyan);">✨ প্রম্পট বা লেখা দিলেই অটো আবেগ বুঝে মানুষের মতো ভয়েস হবে</div>
           </div>
           <div class="btn-row">
             <button type="button" class="btn-chip" id="btnClear">Clear</button>
           </div>
         </div>
 
-        <textarea id="scriptInput" placeholder="এখানে আপনার কথা লিখুন (বাংলা, English বা हिन्दी)… অ্যাপ নিজেই আবেগ বুঝে নেবে।">জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।</textarea>
+        <textarea id="scriptInput" placeholder="যেমন: 'বৃষ্টির রাত নিয়ে আবেগী একটা গল্প বলো' অথবা সরাসরি আপনার কথা লিখুন…"></textarea>
 
         <div class="btn-row">
-          <button type="button" class="btn-chip quick-sample" data-text="জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনটা আজ বড়ই ভারী।">💔 আবেগী</button>
-          <button type="button" class="btn-chip quick-sample" data-text="তোমার হাসিটা দেখলে [warmly] সব ক্লান্তি নিমিষেই হারিয়ে যায়। ভালোবাসি তোমায়।">❤️ রোমান্টিক</button>
-          <button type="button" class="btn-chip quick-sample" data-text="কখনো হাল ছেড়ো না! তোমার স্বপ্ন পূরণের শক্তি তোমার নিজের ভেতরেই আছে, আজই শুরু করো!">🔥 মোটিভেশনাল</button>
-          <button type="button" class="btn-chip quick-sample" data-text="[whispers] গভীর রাতে জানালার বাইরে যেন কারো পায়ের শব্দ শোনা যাচ্ছে… [pause] সাবধান!">👻 রহস্য</button>
-          <button type="button" class="btn-chip quick-sample" data-text="দারুণ খবর! [excited] আজকের দিনটা সত্যিই আনন্দের, সবাইকে অনেক শুভেচ্ছা!">😊 আনন্দ</button>
+          <button type="button" class="btn-chip quick-sample" data-prompt="বৃষ্টির রাতে প্রিয় মানুষের কথা মনে পড়ে যাওয়ার একটি আবেগী বাংলা ভয়েস তৈরি করো">💔 আবেগী প্রম্পট</button>
+          <button type="button" class="btn-chip quick-sample" data-prompt="প্রিয়জনকে বলা খুব কোমল ও ভালোবাসায় ভরা একটি বাংলা মেসেজ তৈরি করো">❤️ রোমান্টিক</button>
+          <button type="button" class="btn-chip quick-sample" data-prompt="কখনো হার না মানা নিয়ে আত্মবিশ্বাসী বাংলা মোটিভেশনাল ভয়েস তৈরি করো">🔥 মোটিভেশনাল</button>
+          <button type="button" class="btn-chip quick-sample" data-prompt="মাঝরাতের নির্জন রাস্তার এক রহস্যময় ছোট গল্প ফিসফিসে ভয়েসে শোনাও">👻 রহস্য</button>
+          <button type="button" class="btn-chip quick-sample" data-prompt="Tell an emotional heartfelt short story about missing home in a warm human voice">🇬🇧 English Story</button>
+        </div>
+
+        <div class="generated-preview" id="generatedPreview">
+          <div class="card-header">
+            <span class="voice-meta" id="previewBadge">✨ Auto-Emotion Script</span>
+            <button type="button" class="btn-chip" id="btnUseGenerated">Load to Edit</button>
+          </div>
+          <div id="previewText" style="font-size:0.9rem;color:var(--text);"></div>
         </div>
 
         <div class="visualizer" id="visualizer" aria-hidden="true"></div>
@@ -209,7 +219,7 @@
               <label>
                 Language Filter
                 <select id="langFilter">
-                  <option value="all">All Languages</option>
+                  <option value="all">Auto / All Languages</option>
                   <option value="bn">বাংলা (Bengali)</option>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी (Hindi)</option>
@@ -256,7 +266,7 @@
     <section class="apk-box">
       <div class="apk-info">
         <h2>VoiceCraft Android App (.APK)</h2>
-        <p>প্রম্পট দিলেই অটো এআই স্ক্রিপ্ট, আবেগ, দীর্ঘশ্বাস ও ডাউনলোডযোগ্য .WAV অডিওর জন্য অ্যান্ড্রয়েড অ্যাপটি ডাউনলোড করুন।</p>
+        <p>Neural AI ভয়েস, অটো বাংলা/ইংরেজি স্ক্রিপ্ট, আসল মানুষের দীর্ঘশ্বাস ও ফোনে .WAV ডাউনলোডের জন্য Android অ্যাপ ডাউনলোড করুন।</p>
       </div>
       <a class="btn-link btn-apk" id="apkDownloadLink" href="../app/src/VoiceCraft-debug.apk" download="VoiceCraft-debug.apk">
         Download Android APK
@@ -267,29 +277,112 @@
   <script>
     const STORAGE_KEY = 'voicecraft_web_history_v1';
     const MOOD_PRESETS = {
-      natural:   { label: 'Natural',   pitchOffset:  0.00, rateMul: 1.00, pauseMs: 420 },
-      joyful:    { label: 'Joyful',    pitchOffset:  0.12, rateMul: 1.08, pauseMs: 360 },
-      sad:       { label: 'Sad',       pitchOffset: -0.14, rateMul: 0.84, pauseMs: 720 },
-      romantic:  { label: 'Tender',    pitchOffset: -0.04, rateMul: 0.88, pauseMs: 620 },
-      excited:   { label: 'Excited',   pitchOffset:  0.18, rateMul: 1.16, pauseMs: 300 },
-      angry:     { label: 'Intense',   pitchOffset: -0.08, rateMul: 1.12, pauseMs: 380 },
-      fearful:   { label: 'Suspense',  pitchOffset:  0.06, rateMul: 0.90, pauseMs: 760 },
-      calm:      { label: 'Peaceful',  pitchOffset: -0.07, rateMul: 0.86, pauseMs: 650 },
-      motivated: { label: 'Inspiring', pitchOffset: -0.03, rateMul: 1.02, pauseMs: 520 }
+      natural:   { label: 'Natural',   pitchOffset:  0.00, rateMul: 1.00, pauseMs: 400 },
+      joyful:    { label: 'Joyful',    pitchOffset:  0.12, rateMul: 1.08, pauseMs: 340 },
+      sad:       { label: 'Sad',       pitchOffset: -0.14, rateMul: 0.84, pauseMs: 680 },
+      romantic:  { label: 'Tender',    pitchOffset: -0.04, rateMul: 0.88, pauseMs: 580 },
+      excited:   { label: 'Excited',   pitchOffset:  0.18, rateMul: 1.16, pauseMs: 280 },
+      angry:     { label: 'Intense',   pitchOffset: -0.08, rateMul: 1.12, pauseMs: 360 },
+      fearful:   { label: 'Suspense',  pitchOffset:  0.06, rateMul: 0.90, pauseMs: 700 },
+      calm:      { label: 'Peaceful',  pitchOffset: -0.07, rateMul: 0.86, pauseMs: 620 },
+      motivated: { label: 'Inspiring', pitchOffset: -0.03, rateMul: 1.02, pauseMs: 480 }
+    };
+
+    const PROMPT_STORIES = {
+      bn: {
+        sad: [
+          'জানো তো… [sighs] বাইরের ওই বৃষ্টির শব্দ শুনলেই মনটা কেমন যেন ভারী হয়ে ওঠে। [pause] কিছু মানুষের শূন্যতা সময় পেরোলেও আর ভরে না… শুধু বুকের ভেতর নিঃশব্দে বেঁচে থাকে।',
+          'সব কথা কি আর মুখে বলা যায়? [sighs] কিছু কষ্ট নীরবেই সয়ে নিতে হয়… যেন হাসির আড়ালেও কেউ বুঝতে না পারে মনটা কতটা ভেঙে গেছে।'
+        ],
+        romantic: [
+          'শোনো… [warmly] হাজারো ব্যস্ততার মাঝেও তোমার একটা ছোট্ট হাসি আমার পুরো দিনটাকে বদলে দেয়। [pause] পাশে থেকো সবসময়, ঠিক এইভাবেই।',
+          'তোমাকে কখনো বলা হয়নি… [warmly] আমার প্রতিটি শান্ত মুহূর্তে, প্রতিটি নীরব প্রার্থনায় শুধু তোমারই নাম থাকে।'
+        ],
+        motivated: [
+          'শোনো, আজ হয়তো পথটা কঠিন লাগছে, [pause] কিন্তু তুমি থেমে যেও না! নিজের ওপর বিশ্বাস রাখো—তোমার ভেতরের শক্তিই একদিন তোমার সব স্বপ্ন সত্যি করবে!',
+          'হাল ছেড়ে দেওয়াটা সহজ… কিন্তু যে শেষ পর্যন্ত লড়াই করে, ইতিহাস তাকেই মনে রাখে। উঠে দাঁড়াও, আজ থেকেই নতুন শুরু!'
+        ],
+        fearful: [
+          '[whispers] মাঝরাতে ঘরের সব আলো নিভে যাওয়ার পর… জানালার বাইরে যেন কারো চাপা নিঃশ্বাস শোনা যাচ্ছে। [pause] একদম নড়বে না… কেউ যেন খুব কাছ থেকে তাকিয়ে আছে।',
+          '[whispers] পুরোনো বাড়িটার সিঁড়িতে হঠাৎ একটা মৃদু শব্দ হলো… [pause] পেছনে তাকানোর আগেই ঘরের দরজাটা নিজে থেকেই বন্ধ হয়ে গেল।'
+        ],
+        joyful: [
+          'দারুণ খবর! [excited] এতদিনের অপেক্ষার পর অবশেষে আজ সেই সুন্দর দিনটা এসে গেছে! সবার সাথে এই আনন্দ ভাগ করে নিতে মনটা সত্যিই ভরে উঠছে!',
+          'আজকের সকালটাই যেন অন্যরকম! [warmly] মন খুলে হাসো, কারণ জীবনের ছোট ছোট খুশিগুলোই আমাদের সবচেয়ে বড় সম্পদ।'
+        ],
+        calm: [
+          'একটা গভীর নিঃশ্বাস নাও… [deep breath] সব চিন্তা কিছুক্ষণের জন্য সরিয়ে রাখো। [pause] এই শান্ত নীরবতায় মনটাকে একটু বিশ্রাম দাও।',
+          'রাতের আকাশের মতো মনটাও আজ শান্ত হোক। [pause] যা হারিয়েছে তা ভেবে কষ্ট নয়, বরং যা আছে তা নিয়েই একটু স্বস্তি অনুভব করো।'
+        ],
+        angry: [
+          'অনেক হয়েছে! আর চুপ করে মেনে নেওয়া সম্ভব নয়। অন্যায়ের বিরুদ্ধে এবার স্পষ্টভাবে কথা বলতেই হবে!',
+          'বারবার একই মিথ্যে শুনতে আর ভালো লাগে না। সত্যিটা মেনে নেওয়ার সাহস থাকতে হয়!'
+        ],
+        natural: [
+          'হ্যালো, কেমন আছো? [warmly] আজকের দিনটা বেশ সুন্দর, তাই ভাবলাম তোমার সাথে কিছু মনের কথা ভাগ করে নিই।'
+        ]
+      },
+      en: {
+        sad: [
+          'You know… [sighs] listening to the rain outside always brings back quiet memories. [pause] Some people leave a silence behind that time never truly fills.',
+          'Not every ache needs loud tears… [sighs] sometimes the heaviest goodbyes are spoken in the softest voice.'
+        ],
+        romantic: [
+          'Listen closely… [warmly] even on the busiest days, one thought of your smile makes everything feel lighter. Stay right here with me.',
+          'I never say it enough… [warmly] you are the calmest part of my chaotic world.'
+        ],
+        motivated: [
+          'Stop doubting yourself! [pause] Every step you take today, even when nobody is watching, is building the strength you need to win tomorrow.',
+          'Greatness never comes from comfort. Stand up, take a breath, and prove to yourself what you are truly capable of!'
+        ],
+        fearful: [
+          '[whispers] Did you hear that? Right outside the window… [pause] footsteps in the dark, stopping right at our door.',
+          '[whispers] Keep your voice down… the hallway lights just flickered out, and we are not alone in here.'
+        ],
+        joyful: [
+          'Amazing news! [excited] After all that hard work, today is finally our moment to celebrate and smile from the heart!',
+          'What a wonderful day! [warmly] Take a second to enjoy how far you have come.'
+        ],
+        calm: [
+          'Take a slow breath in… [deep breath] let your shoulders drop, and allow this quiet moment to bring you peace.',
+          'Close your eyes for a second… [pause] everything can wait while you simply breathe.'
+        ],
+        natural: [
+          'Hey there! [warmly] I am speaking in a natural, conversational human voice—ready for whatever story you want to bring to life.'
+        ]
+      }
     };
 
     function detectWebMood(text) {
       const lower = text.toLowerCase();
-      if (/ভয়|রহস্য|অন্ধকার|আতঙ্ক|whisper|scary|ghost|dark|suspense|डर/.test(lower)) return 'fearful';
-      if (/দুঃখ|কষ্ট|কান্না|মন খারাপ|বিরহ|মনে পড়ে|ভারী|স্মৃতি|sad|cry|lonely|sorry|miss|दर्द|उदास/.test(lower)) return 'sad';
-      if (/ভালোবাস|প্রিয়|হৃদয়|কোমল|প্রেম|love|darling|romantic|tender|प्यार/.test(lower)) return 'romantic';
-      if (/রাগ|বিরক্ত|ক্ষোভ|angry|furious|hate|rage|गुस्सा/.test(lower)) return 'angry';
-      if (/সফল|স্বপ্ন|হাল ছেড়ো|এগিয়ে|শক্তি|জয়|motivat|inspire|dream|never give up|जीत/.test(lower)) return 'motivated';
-      if (/দারুণ|অবিশ্বাস্য|চমক|wow|amazing|excited|!!/.test(lower)) return 'excited';
-      if (/খুশি|আনন্দ|হাসি|শুভেচ্ছা|মজা|happy|joy|laugh|congrat|smile|खुशी/.test(lower)) return 'joyful';
-      if (/শান্ত|প্রশান্ত|ঘুম|নীরব|peace|calm|sleep|relax|शांति/.test(lower)) return 'calm';
+      if (/ভয়|রহস্য|ভূতের|অন্ধকার|আতঙ্ক|ফিসফিস|মাঝরাত|whisper|scary|ghost|dark|horror|suspense|डर/.test(lower)) return 'fearful';
+      if (/দুঃখ|কষ্ট|কান্না|মন খারাপ|বিরহ|মনে পড়ে|ভারী|স্মৃতি|বৃষ্টি|হৃদয়স্পর্শী|sad|cry|lonely|sorry|miss|heartbreak|rain|दर्द|उदास/.test(lower)) return 'sad';
+      if (/ভালোবাস|প্রিয়|হৃদয়|কোমল|প্রেম|রোমান্টিক|love|darling|romantic|tender|sweetheart|प्यार/.test(lower)) return 'romantic';
+      if (/রাগ|বিরক্ত|ক্ষোভ|মিথ্যে|angry|furious|hate|rage|गुस्सा/.test(lower)) return 'angry';
+      if (/সফল|স্বপ্ন|হার না মান|হাল ছেড়|মোটিভেশন|অনুপ্রেরণা|এগিয়ে|শক্তি|জয়|motivat|inspire|dream|never give up|जीत/.test(lower)) return 'motivated';
+      if (/দারুণ|অবিশ্বাস্য|চমক|শুভেচ্ছা|উত্তেজ|wow|amazing|excited|!!/.test(lower)) return 'excited';
+      if (/খুশি|আনন্দ|হাসি|মজা|জন্মদিন|happy|joy|laugh|congrat|birthday|smile|खुशी/.test(lower)) return 'joyful';
+      if (/শান্ত|প্রশান্ত|ঘুম|নীরব|বিশ্রাম|peace|calm|sleep|relax|breathe|शांति/.test(lower)) return 'calm';
       if (/…|\.\.\./.test(text)) return 'sad';
       return 'natural';
+    }
+
+    function isPromptInstruction(text) {
+      const lower = text.toLowerCase();
+      return /(বলো|তৈরি কর|বানাও|লিখে দাও|শোনাও|ভয়েস তৈরি|গল্প|মেসেজ|create|write|tell me|make a|generate a|story about|speech about)/i.test(lower);
+    }
+
+    function prepareWebPerformance(rawText) {
+      const cleaned = rawText.trim();
+      const detectedMood = selectedMood === 'auto' ? detectWebMood(cleaned) : selectedMood;
+      if (!isPromptInstruction(cleaned)) {
+        return { spokenText: cleaned, moodKey: detectedMood, generated: false };
+      }
+      const isEnglish = !/[\u0980-\u09FF\u0900-\u097F]/.test(cleaned);
+      const bank = isEnglish ? PROMPT_STORIES.en : PROMPT_STORIES.bn;
+      const options = bank[detectedMood] || bank.sad || bank.natural;
+      const picked = options[Math.floor(Math.random() * options.length)];
+      return { spokenText: picked, moodKey: detectedMood, generated: true };
     }
 
     let selectedMood = 'auto';
@@ -313,12 +406,18 @@
     const historySearch = document.getElementById('historySearch');
     const savedCount = document.getElementById('savedCount');
     const apkLink = document.getElementById('apkDownloadLink');
+    const generatedPreview = document.getElementById('generatedPreview');
+    const previewBadge = document.getElementById('previewBadge');
+    const previewText = document.getElementById('previewText');
+    const btnUseGenerated = document.getElementById('btnUseGenerated');
+
+    scriptInput.value = 'বৃষ্টির রাতে প্রিয় মানুষের কথা মনে পড়ে যাওয়ার একটি আবেগী বাংলা ভয়েস তৈরি করো';
 
     if (window.location.hostname.endsWith('github.io')) {
       const user = window.location.hostname.split('.')[0];
       const parts = window.location.pathname.split('/').filter(Boolean);
       if (parts.length >= 1) {
-        apkLink.href = `https://github.com/${user}/${parts[0]}/raw/main/app/src/VoiceCraft-debug.apk`;
+        apkLink.href = `https://github.com/${user}/${parts[0]}/raw/HEAD/app/src/VoiceCraft-debug.apk`;
       }
     }
 
@@ -361,14 +460,22 @@
 
     document.querySelectorAll('.quick-sample').forEach(btn => {
       btn.addEventListener('click', () => {
-        scriptInput.value = btn.dataset.text;
+        scriptInput.value = btn.dataset.prompt;
         updateCharCount();
-        speakText(scriptInput.value);
+        speakFromStudio();
       });
+    });
+
+    btnUseGenerated.addEventListener('click', () => {
+      if (previewText.textContent.trim()) {
+        scriptInput.value = previewText.textContent.trim();
+        updateCharCount();
+      }
     });
 
     document.getElementById('btnClear').addEventListener('click', () => {
       scriptInput.value = '';
+      generatedPreview.classList.remove('show');
       updateCharCount();
     });
 
@@ -377,11 +484,12 @@
 
     let allVoices = [];
     let speechCancelled = false;
+    let keepAliveTimer = null;
 
     function populateVoices() {
       if (!('speechSynthesis' in window)) {
         voiceSelect.innerHTML = '<option value="">Speech synthesis not supported</option>';
-        voiceGrid.innerHTML = '<div class="empty-state">Your browser does not support Web Speech synthesis. Download the Android APK below for full AI voices.</div>';
+        voiceGrid.innerHTML = '<div class="empty-state">Your browser does not support Web Speech synthesis. Download the Android APK below for full Neural AI voices.</div>';
         return;
       }
       allVoices = window.speechSynthesis.getVoices();
@@ -390,22 +498,15 @@
       const list = filtered.length > 0 ? filtered : allVoices;
 
       const prevSelected = voiceSelect.value;
-      voiceSelect.innerHTML = '';
-      if (list.length === 0) {
+      voiceSelect.innerHTML = '<option value="__AUTO__">Auto-Select Best Matching Voice</option>';
+      list.forEach((voice) => {
         const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = 'Default System Voice';
+        opt.value = voice.name;
+        opt.textContent = `${voice.name} (${voice.lang})`;
         voiceSelect.appendChild(opt);
-      } else {
-        list.forEach((voice) => {
-          const opt = document.createElement('option');
-          opt.value = voice.name;
-          opt.textContent = `${voice.name} (${voice.lang})`;
-          voiceSelect.appendChild(opt);
-        });
-        if (prevSelected && list.some(v => v.name === prevSelected)) {
-          voiceSelect.value = prevSelected;
-        }
+      });
+      if (prevSelected && (prevSelected === '__AUTO__' || list.some(v => v.name === prevSelected))) {
+        voiceSelect.value = prevSelected;
       }
       renderVoiceGrid(list);
     }
@@ -413,7 +514,7 @@
     function renderVoiceGrid(list) {
       voiceGrid.innerHTML = '';
       if (!list.length) {
-        voiceGrid.innerHTML = '<div class="empty-state">No browser voices detected yet. Tap Studio to use the default system voice.</div>';
+        voiceGrid.innerHTML = '<div class="empty-state">No browser voices detected yet. Tap Studio to use the default system voice or download the Android APK below.</div>';
         return;
       }
       list.slice(0, 24).forEach(voice => {
@@ -431,7 +532,7 @@
             <button type="button" class="btn-chip use-v">Use Voice</button>
           </div>
         `;
-        card.querySelector('.preview-v').addEventListener('click', () => speakText(sample, voice.name));
+        card.querySelector('.preview-v').addEventListener('click', () => speakText(sample, voice.name, 'natural'));
         card.querySelector('.use-v').addEventListener('click', () => {
           voiceSelect.value = voice.name;
           renderVoiceGrid(list);
@@ -453,81 +554,168 @@
       visualizer.classList.toggle('active', isPlaying);
       btnStop.style.display = isPlaying ? 'inline-flex' : 'none';
       statusText.textContent = msg || (isPlaying ? 'Speaking live…' : 'Ready • Auto-Emotion enabled');
+      if (!isPlaying && keepAliveTimer) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = null;
+      }
     }
 
     function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 
-    function speakText(rawText, overrideVoiceName) {
+    function pickBestVoiceForText(text, overrideVoiceName) {
+      if (overrideVoiceName && overrideVoiceName !== '__AUTO__' && overrideVoiceName !== 'System Default') {
+        const explicit = allVoices.find(v => v.name === overrideVoiceName);
+        if (explicit) return explicit;
+      }
+      if (voiceSelect.value && voiceSelect.value !== '__AUTO__') {
+        const chosen = allVoices.find(v => v.name === voiceSelect.value);
+        if (chosen) return chosen;
+      }
+      const hasBengali = /[\u0980-\u09FF]/.test(text);
+      const hasHindi = /[\u0900-\u097F]/.test(text);
+      if (hasBengali) {
+        return allVoices.find(v => v.lang.toLowerCase() === 'bn-bd')
+          || allVoices.find(v => v.lang.toLowerCase().startsWith('bn'))
+          || null;
+      }
+      if (hasHindi) {
+        return allVoices.find(v => v.lang.toLowerCase().startsWith('hi')) || null;
+      }
+      return allVoices.find(v => v.lang.toLowerCase().startsWith('en')) || allVoices[0] || null;
+    }
+
+    function speakFromStudio() {
+      const raw = scriptInput.value.trim();
+      if (!raw) { statusText.textContent = 'আগে কিছু লিখুন বা প্রম্পট দিন।'; return; }
+      const perf = prepareWebPerformance(raw);
+      const moodInfo = MOOD_PRESETS[perf.moodKey] || MOOD_PRESETS.natural;
+      if (perf.generated) {
+        previewBadge.textContent = `✨ Auto-Emotion: ${moodInfo.label} • Prompt Generated Script`;
+        previewText.textContent = perf.spokenText;
+        generatedPreview.classList.add('show');
+      } else {
+        generatedPreview.classList.remove('show');
+      }
+      speakText(perf.spokenText, null, perf.moodKey);
+    }
+
+    function speakText(rawText, overrideVoiceName, forcedMoodKey) {
       const text = rawText.trim();
       if (!text) { statusText.textContent = 'Please enter some text first.'; return; }
-      if (!('speechSynthesis' in window)) { statusText.textContent = 'Browser TTS unavailable.'; return; }
+      if (!('speechSynthesis' in window)) {
+        statusText.textContent = 'আপনার ব্রাউজারে ভয়েস সাপোর্ট নেই। আসল AI ভয়েসের জন্য নিচের Android APK ডাউনলোড করুন।';
+        return;
+      }
 
       speechCancelled = false;
       window.speechSynthesis.cancel();
+      if (allVoices.length === 0) {
+        allVoices = window.speechSynthesis.getVoices();
+      }
 
-      const resolvedKey = selectedMood === 'auto' ? detectWebMood(text) : selectedMood;
+      const resolvedKey = forcedMoodKey || (selectedMood === 'auto' ? detectWebMood(text) : selectedMood);
       const mood = MOOD_PRESETS[resolvedKey] || MOOD_PRESETS.natural;
       const baseRate = clamp(parseFloat(rateRange.value) * (1 + (mood.rateMul - 1) * selectedIntensity), 0.6, 1.6);
       const basePitch = clamp(parseFloat(pitchRange.value) + mood.pitchOffset * selectedIntensity, 0.6, 1.5);
 
-      const segments = text
+      const rawTokens = text
         .split(/(\[[^\]]+\]|…|\.\.\.)/gi)
         .filter(s => s && s.trim().length > 0);
 
+      // Build ordered speech steps WITHOUT delaying the first speechSynthesis.speak() call
+      const steps = [];
       let cueRateMul = 1.0;
       let cuePitchOff = 0.0;
-      const targetVoice = allVoices.find(v => v.name === (overrideVoiceName || voiceSelect.value));
+      let pendingDelayMs = 0;
 
-      let idx = 0;
-      function speakNext() {
-        if (speechCancelled || idx >= segments.length) { setPlayingUI(false); return; }
-        const seg = segments[idx++].trim();
+      for (const token of rawTokens) {
+        const seg = token.trim();
         const lower = seg.toLowerCase();
-
-        if (lower === '…' || lower === '...' || lower === '[pause]') {
-          setPlayingUI(true, `Natural pause (${mood.label})…`);
-          setTimeout(speakNext, mood.pauseMs);
-          return;
-        }
-        if (lower === '[deep breath]' || lower === '[sighs softly]' || lower === '[sighs]') {
+        if (lower === '…' || lower === '...' || lower === '[pause]' || lower === '[short pause]') {
+          pendingDelayMs += mood.pauseMs;
+        } else if (lower === '[deep breath]' || lower === '[sighs softly]' || lower === '[sighs]') {
           cueRateMul = 0.90;
           cuePitchOff = -0.08;
-          setPlayingUI(true, `Emotional breath (${mood.label})…`);
-          setTimeout(speakNext, Math.round(mood.pauseMs * 1.15));
-          return;
-        }
-        if (lower === '[whispers]' || lower === '[warmly]' || lower === '[slow]') {
+          pendingDelayMs += Math.round(mood.pauseMs * 1.15);
+        } else if (lower === '[whispers]' || lower === '[warmly]' || lower === '[slow]') {
           cueRateMul = 0.86;
           cuePitchOff = -0.06;
-          speakNext();
-          return;
-        }
-        if (lower === '[excited]' || lower === '[laughs gently]' || lower === '[laughs]' || lower === '[fast]') {
+        } else if (lower === '[excited]' || lower === '[laughs gently]' || lower === '[laughs]' || lower === '[fast]') {
           cueRateMul = 1.12;
           cuePitchOff = 0.12;
-          speakNext();
-          return;
+        } else if (!/^\[[^\]]+\]$/.test(lower)) {
+          steps.push({
+            text: seg,
+            delayBeforeMs: steps.length === 0 ? 0 : pendingDelayMs,
+            rateMul: cueRateMul,
+            pitchOff: cuePitchOff
+          });
+          cueRateMul = 1.0;
+          cuePitchOff = 0.0;
+          pendingDelayMs = 0;
         }
-        if (/^\[[^\]]+\]$/.test(lower)) {
-          speakNext();
-          return;
-        }
+      }
 
-        const utt = new SpeechSynthesisUtterance(seg);
-        if (targetVoice) { utt.voice = targetVoice; utt.lang = targetVoice.lang; }
-        else if (langFilter.value === 'bn') { utt.lang = 'bn-BD'; }
-        utt.rate = clamp(baseRate * cueRateMul, 0.6, 1.6);
-        utt.pitch = clamp(basePitch + cuePitchOff, 0.6, 1.5);
-        utt.onstart = () => setPlayingUI(true, `✨ ${selectedMood === 'auto' ? 'Auto Emotion: ' : ''}${mood.label}…`);
-        utt.onend = () => { cueRateMul = 1.0; cuePitchOff = 0.0; speakNext(); };
-        utt.onerror = () => setPlayingUI(false, 'Could not play with selected voice.');
+      if (steps.length === 0) {
+        statusText.textContent = 'No speakable words found.';
+        return;
+      }
+
+      const targetVoice = pickBestVoiceForText(text, overrideVoiceName);
+      const isBengaliText = /[\u0980-\u09FF]/.test(text);
+      let idx = 0;
+
+      if (keepAliveTimer) clearInterval(keepAliveTimer);
+      keepAliveTimer = setInterval(() => {
+        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          window.speechSynthesis.resume();
+        }
+      }, 9000);
+
+      function speakStep(step, allowFallbackRetry) {
+        if (speechCancelled) { setPlayingUI(false); return; }
+        const utt = new SpeechSynthesisUtterance(step.text);
+        if (allowFallbackRetry && targetVoice) {
+          utt.voice = targetVoice;
+          utt.lang = targetVoice.lang;
+        } else if (allowFallbackRetry && isBengaliText) {
+          utt.lang = 'bn-BD';
+        }
+        utt.rate = clamp(baseRate * step.rateMul, 0.6, 1.6);
+        utt.pitch = clamp(basePitch + step.pitchOff, 0.6, 1.5);
+        utt.onstart = () => setPlayingUI(true, `✨ Auto-Emotion: ${mood.label}…`);
+        utt.onend = () => {
+          idx++;
+          if (speechCancelled || idx >= steps.length) {
+            setPlayingUI(false);
+            return;
+          }
+          const next = steps[idx];
+          if (next.delayBeforeMs > 0) {
+            setPlayingUI(true, `Natural pause (${mood.label})…`);
+            setTimeout(() => speakStep(next, true), next.delayBeforeMs);
+          } else {
+            speakStep(next, true);
+          }
+        };
+        utt.onerror = () => {
+          if (allowFallbackRetry) {
+            speakStep(step, false);
+          } else {
+            setPlayingUI(false, isBengaliText && !targetVoice
+              ? 'ব্রাউজারে বাংলা ভয়েস প্যাক নেই — আসল AI বাংলা ভয়েসের জন্য নিচের Android APK ব্যবহার করুন।'
+              : 'ব্রাউজার ভয়েস প্লে করা যায়নি। নিচের Android APK ডাউনলোড করে ব্যবহার করুন।');
+          }
+        };
         window.speechSynthesis.speak(utt);
       }
 
-      speakNext();
+      // Speak the very first segment synchronously inside user click gesture!
+      speakStep(steps[0], true);
     }
 
-    btnSpeak.addEventListener('click', () => speakText(scriptInput.value));
+    btnSpeak.addEventListener('click', speakFromStudio);
     btnStop.addEventListener('click', () => {
       speechCancelled = true;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -559,7 +747,7 @@
         div.className = 'history-item';
         div.innerHTML = `
           <div class="card-header">
-            <span class="voice-meta">${escapeHtml(item.voice || 'System Default')} • ${escapeHtml(item.mood || 'Auto')} • ${item.rate}x</span>
+            <span class="voice-meta">${escapeHtml(item.voice || 'Auto Voice')} • ${escapeHtml(item.mood || 'Auto')} • ${item.rate}x</span>
             <span class="mono">${new Date(item.createdAt).toLocaleDateString()}</span>
           </div>
           <div style="font-size:0.92rem;">${escapeHtml(item.text)}</div>
@@ -583,14 +771,16 @@
     }
 
     btnSaveScript.addEventListener('click', () => {
-      const text = scriptInput.value.trim();
+      const text = (generatedPreview.classList.contains('show') && previewText.textContent.trim())
+        ? previewText.textContent.trim()
+        : scriptInput.value.trim();
       if (!text) { statusText.textContent = 'Write a script before saving.'; return; }
       const resolvedKey = selectedMood === 'auto' ? detectWebMood(text) : selectedMood;
       const items = loadHistory();
       items.unshift({
         id: Date.now(),
         text,
-        voice: voiceSelect.value || 'System Default',
+        voice: voiceSelect.value === '__AUTO__' ? 'Auto Voice' : (voiceSelect.value || 'Auto Voice'),
         mood: (MOOD_PRESETS[resolvedKey] || MOOD_PRESETS.natural).label,
         rate: Number(rateRange.value).toFixed(2),
         createdAt: Date.now()

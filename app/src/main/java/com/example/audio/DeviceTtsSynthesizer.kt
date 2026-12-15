@@ -106,6 +106,14 @@ class DeviceTtsSynthesizer(context: Context) {
         engine.setPitch(pitch.coerceIn(0.6f, 1.6f))
         engine.setSpeechRate(speechRate.coerceIn(0.6f, 1.8f))
 
+        val cleanSpeechText = text
+            .replace(Regex("\\[(?:short )?pause]|\\[deep breath]|\\[sighs[^\\]]*]\\s*", RegexOption.IGNORE_CASE), ", ")
+            .replace(Regex("\\[[^\\]]+]"), "")
+            .replace(Regex("Speaker\\s*[12]:", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .ifBlank { text }
+
         val utteranceId = UUID.randomUUID().toString()
         withTimeout(30_000L) {
             suspendCancellableCoroutine<Unit> { cont ->
@@ -135,7 +143,7 @@ class DeviceTtsSynthesizer(context: Context) {
                 })
 
                 val params = Bundle()
-                val queueResult = engine.synthesizeToFile(text, params, outFile, utteranceId)
+                val queueResult = engine.synthesizeToFile(cleanSpeechText, params, outFile, utteranceId)
                 if (queueResult != TextToSpeech.SUCCESS && cont.isActive) {
                     cont.resumeWithException(
                         IllegalStateException("Could not queue offline speech synthesis.")

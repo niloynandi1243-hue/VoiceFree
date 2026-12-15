@@ -344,23 +344,14 @@ class MainViewModel(
                 val wasPrompt: Boolean
 
                 val metadata = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
-                    val prepared = if (state.selectedMood == EmotionMood.AUTO || state.autoHumanize) {
-                        aiVoiceService.prepareZeroFrictionPerformance(
-                            rawInput = trimmed,
-                            requestedMood = state.selectedMood,
-                            intensity = state.emotionIntensity,
-                            language = state.selectedLanguage,
-                            autoHumanize = state.autoHumanize,
-                            isMultiSpeaker = state.isMultiSpeaker
-                        )
-                    } else {
-                        AiVoiceService.PreparedPerformance(
-                            spokenScript = trimmed,
-                            resolvedMood = state.selectedMood,
-                            actingNote = state.selectedMood.prosodyDirective,
-                            wasGeneratedFromPrompt = false
-                        )
-                    }
+                    val prepared = aiVoiceService.prepareZeroFrictionPerformance(
+                        rawInput = trimmed,
+                        requestedMood = state.selectedMood,
+                        intensity = state.emotionIntensity,
+                        language = state.selectedLanguage,
+                        autoHumanize = state.autoHumanize,
+                        isMultiSpeaker = state.isMultiSpeaker
+                    )
                     spokenText = prepared.spokenScript
                     resolvedMood = prepared.resolvedMood
                     wasPrompt = prepared.wasGeneratedFromPrompt
@@ -459,11 +450,23 @@ class MainViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Voice synthesis failed", e)
-                _synthesisState.value = SynthesisUiState.Error(
-                    e.localizedMessage ?: "Failed to generate speech."
-                )
+                val rawMessage = e.localizedMessage ?: "Failed to generate speech."
+                val friendlyMessage = if (
+                    rawMessage.contains("app check", ignoreCase = true) ||
+                    rawMessage.contains("403", ignoreCase = true)
+                ) {
+                    "AI server verification failed (403 App Check). If you sideloaded the Debug APK outside AI Studio, tap 'Use Offline Device Voice' below or test in AI Studio Emulator.\n($rawMessage)"
+                } else {
+                    rawMessage
+                }
+                _synthesisState.value = SynthesisUiState.Error(friendlyMessage)
             }
         }
+    }
+
+    fun retryWithOfflineDevice() {
+        selectEngine(VoiceEngine.OFFLINE_DEVICE)
+        generateSpeech()
     }
 
     fun auditionVoice(persona: VoicePersona) {
