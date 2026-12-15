@@ -21,6 +21,7 @@ import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.SpeakerVoiceConfig
 import com.google.firebase.ai.type.SpeechConfig
+import com.google.firebase.ai.type.SpeechMetadata
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Voice
 import com.google.firebase.ai.type.content
@@ -40,12 +41,14 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 private const val TAG = "AiVoiceService"
-private const val TTS_MODEL_NAME = "gemini-3.1-flash-tts-preview"
+private const val PRIMARY_TTS_MODEL = "gemini-3.8-flash-tts"
+private const val FALLBACK_TTS_MODEL = "gemini-3.8-flash-lite-tts"
 private const val PRIMARY_SCRIPT_MODEL = "gemini-4-hydrogen"
 private const val FALLBACK_SCRIPT_MODEL = "gemini-3.5-flash-lite"
-private const val TTS_TIMEOUT_MS = 45_000L
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val TTS_PRIMARY_TIMEOUT_MS = 28_000L
+private const val TTS_FALLBACK_TIMEOUT_MS = 32_000L
+private const val PRIMARY_TIMEOUT_MS = 18_000L
+private const val FALLBACK_TIMEOUT_MS = 25_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -80,9 +83,9 @@ class AiVoiceService {
             You are an expert voiceover director and scriptwriter for VoiceCraft Studio.
             Write clean, ready-to-read spoken scripts only. Never add markdown headers,
             explanations, or commentary outside the script itself.
-            Use natural human vocal cues sparingly when appropriate, such as [warmly],
-            [sighs], [laughs], [whispers], [deep breath], [excited], or [short pause],
-            while keeping the spoken text natural in its original language.
+            Use natural human vocal tags sparingly when appropriate, such as <sigh>,
+            <laugh>, <chuckle>, <whispers>, <gasp>, or <short pause>, while keeping the
+            spoken text natural in its original language.
             """.trimIndent()
         )
     }
@@ -122,10 +125,10 @@ class AiVoiceService {
                     description = "True if the user gave an instruction/request to write or tell something; false if they entered a ready script to read aloud"
                 ),
                 "spokenScript" to Schema.string(
-                    description = "The final natural spoken script in the target language with subtle inline audio cues like [sighs], [warmly], [whispers], or [short pause]"
+                    description = "The final natural spoken script in the target language with subtle inline vocal tags like <sigh>, <laugh>, <whispers>, or <short pause>"
                 ),
                 "actingNote" to Schema.string(
-                    description = "Concise one-sentence voice acting direction describing tone, breath, and emotional state"
+                    description = "Concise one-sentence voice acting style description (emotion, tone, pacing) for SpeechMetadata.style"
                 )
             )
         )
@@ -189,9 +192,9 @@ class AiVoiceService {
         }
 
         val humanizeRule = if (autoHumanize) {
-            "Subtly weave in 1 to 3 natural human expression tags such as [sighs], [warmly], [laughs], [whispers], [deep breath], [excited], or [short pause] and natural ellipses (…) ONLY where a real living human feels emotion or pauses to breathe."
+            "Subtly weave in 1 to 3 natural inline vocal tags such as <sigh>, <chuckle>, <whispers>, or <short pause> and ellipses (…) ONLY where a real human feels emotion or pauses to breathe."
         } else {
-            "Preserve the user's phrasing without adding extra bracket tags."
+            "Preserve the user's phrasing without adding extra tags."
         }
 
         val directorPrompt = """
@@ -297,8 +300,8 @@ class AiVoiceService {
             feeling "${targetMood.shortLabel}" (${targetMood.prosodyDirective}) at "${intensity.label}" intensity.
             Rules:
             - Keep the exact language (e.g., Bengali, English, Hindi) and all original meaning/words intact.
-            - Insert 1 to 4 natural human punctuation/vocal cues such as ellipses (…), [short pause], [sighs],
-              [warmly], [deep breath], or [whispers] ONLY where a real human speaker would breathe or feel emotion.
+            - Insert 1 to 4 natural human punctuation/vocal tags such as ellipses (…), <short pause>, <sigh>,
+              <chuckle>, or <whispers> ONLY where a real human speaker would breathe or feel emotion.
             - Return ONLY the prepared spoken text with no explanation or quotes.
 
             Text:
@@ -320,6 +323,16 @@ class AiVoiceService {
         }
     }
 
+    private fun normalizeTtsTags(rawText: String): String =
+        rawText
+            .replace(Regex("\\[sighs[^\\]]*]", RegexOption.IGNORE_CASE), "<sigh>")
+            .replace(Regex("\\[laughs[^\\]]*]", RegexOption.IGNORE_CASE), "<laugh>")
+            .replace(Regex("\\[whispers[^\\]]*]", RegexOption.IGNORE_CASE), "<whispers>")
+            .replace(Regex("\\[(?:short )?pause]|\\[deep breath]", RegexOption.IGNORE_CASE), "<short pause>")
+            .replace(Regex("\\[warmly]|\\[excited]|\\[voice trembling]", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+
     @OptIn(PublicPreviewAPI::class)
     suspend fun synthesizeSpeechToFile(
         text: String,
@@ -333,17 +346,17 @@ class AiVoiceService {
         isMultiSpeaker: Boolean = false,
         secondaryVoiceName: String? = null
     ): WavAudioUtils.AudioMetadata = withContext(Dispatchers.IO) {
-        val effectiveMood = if (mood == EmotionMood.AUTO) detectEmotionLocally(text) else mood
-        val hasBothSpeakers = text.contains("Speaker 1:", ignoreCase = true) &&
-            text.contains("Speaker 2:", ignoreCase = true)
-        val useMultiSpeaker = isMultiSpeaker && !secondaryVoiceName.isNullOrBlank() && hasBothSpeakers
+        val cleanedTranscript = normalizeTtsTags(text)
+        val effectiveMood = if (mood == EmotionMood.AUTO) detectEmotionLocally(cleanedTranscript) else mood
+        val speakerTurns = parseSpeakerTurns(cleanedTranscript)
+        val useMultiSpeaker = isMultiSpeaker && !secondaryVoiceName.isNullOrBlank() && speakerTurns.size >= 2
 
         val speechCfg = if (useMultiSpeaker) {
             SpeechConfig(
                 multiSpeakerVoiceConfig = MultiSpeakerVoiceConfig(
-                    listOf(
-                        SpeakerVoiceConfig("Speaker 1", Voice(primaryVoiceName)),
-                        SpeakerVoiceConfig("Speaker 2", Voice(secondaryVoiceName!!))
+                    speakerVoiceConfigs = listOf(
+                        SpeakerVoiceConfig(speaker = "Speaker 1", voice = Voice(primaryVoiceName)),
+                        SpeakerVoiceConfig(speaker = "Speaker 2", voice = Voice(secondaryVoiceName!!))
                     )
                 )
             )
@@ -351,53 +364,70 @@ class AiVoiceService {
             SpeechConfig(voice = Voice(primaryVoiceName))
         }
 
-        val ttsModel = Firebase.ai.generativeModel(
-            modelName = TTS_MODEL_NAME,
+        val sceneDirection = actingNote?.takeIf { it.isNotBlank() } ?: effectiveMood.prosodyDirective
+        val combinedStyle = "${effectiveMood.shortLabel}, ${intensity.label}, ${style.label}: $sceneDirection"
+
+        val ttsPrompt = if (useMultiSpeaker) {
+            content {
+                speakerTurns.forEach { (speaker, line) ->
+                    text(
+                        text = line,
+                        speechMetadata = SpeechMetadata(
+                            speaker = speaker,
+                            style = combinedStyle
+                        )
+                    )
+                }
+            }
+        } else {
+            val singleBody = cleanedTranscript
+                .replace(Regex("Speaker\\s*[12]:\\s*", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { cleanedTranscript }
+            content {
+                text(
+                    text = singleBody,
+                    speechMetadata = SpeechMetadata(style = combinedStyle)
+                )
+            }
+        }
+
+        val primaryTts = Firebase.ai.generativeModel(
+            modelName = PRIMARY_TTS_MODEL,
+            generationConfig = generationConfig {
+                responseModalities = listOf(ResponseModality.AUDIO)
+                speechConfig = speechCfg
+            }
+        )
+        val fallbackTts = Firebase.ai.generativeModel(
+            modelName = FALLBACK_TTS_MODEL,
             generationConfig = generationConfig {
                 responseModalities = listOf(ResponseModality.AUDIO)
                 speechConfig = speechCfg
             }
         )
 
-        val sceneDirection = actingNote?.takeIf { it.isNotBlank() } ?: effectiveMood.prosodyDirective
-        val promptText = if (useMultiSpeaker) {
-            """
-            # AUDIO PROFILE: Natural Human Conversation
-            ## DIRECTOR'S NOTES
-            Emotion: ${effectiveMood.shortLabel} — $sceneDirection
-            Intensity: ${intensity.label} — ${intensity.directive}
-            Style: ${style.promptDirective}
-            Performance: Deliver as two real living people speaking naturally with organic breath, heartfelt emotion, and realistic turn-taking. Perform only the lines under TRANSCRIPT.
-
-            #### TRANSCRIPT
-            $text
-            """.trimIndent()
-        } else {
-            """
-            # AUDIO PROFILE: Natural Human Voice
-            ## DIRECTOR'S NOTES
-            Emotion: ${effectiveMood.shortLabel} — $sceneDirection
-            Intensity: ${intensity.label} — ${intensity.directive}
-            Style: ${style.promptDirective}
-            Performance: Perform like a real living person speaking naturally with authentic breath, emotional warmth, subtle pitch inflection, and organic pauses. Speak only the lines under TRANSCRIPT verbatim.
-
-            #### TRANSCRIPT
-            $text
-            """.trimIndent()
-        }
-
         val response = try {
-            withTimeout(TTS_TIMEOUT_MS) {
-                ttsModel.generateContent(promptText)
+            withTimeout(TTS_PRIMARY_TIMEOUT_MS) {
+                primaryTts.generateContent(ttsPrompt)
             }
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "AI TTS request timed out after ${TTS_TIMEOUT_MS}ms", e)
-            throw e
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary TTS timed out; falling back to $FALLBACK_TTS_MODEL", e)
+            withTimeout(TTS_FALLBACK_TIMEOUT_MS) {
+                fallbackTts.generateContent(ttsPrompt)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "AI TTS generation failed", e)
-            throw e
+            if (!isTransientAiFailure(e)) {
+                Log.e(TAG, "AI TTS generation failed", e)
+                throw e
+            }
+            Log.w(TAG, "Primary TTS hit transient failure; falling back to $FALLBACK_TTS_MODEL", e)
+            withTimeout(TTS_FALLBACK_TIMEOUT_MS) {
+                fallbackTts.generateContent(ttsPrompt)
+            }
         }
 
         val inlineParts = response.candidates
@@ -426,6 +456,25 @@ class AiVoiceService {
             rawBytes = combinedBytes,
             mimeType = mimeType
         )
+    }
+
+    private fun parseSpeakerTurns(transcript: String): List<Pair<String, String>> {
+        val turnRegex = Regex("(?i)(Speaker\\s*[12])\\s*:\\s*")
+        val matches = turnRegex.findAll(transcript).toList()
+        if (matches.isEmpty()) return emptyList()
+        val turns = mutableListOf<Pair<String, String>>()
+        for (i in matches.indices) {
+            val match = matches[i]
+            val rawSpeaker = match.groupValues[1]
+            val speakerLabel = if (rawSpeaker.contains("2")) "Speaker 2" else "Speaker 1"
+            val start = match.range.last + 1
+            val end = if (i + 1 < matches.size) matches[i + 1].range.first else transcript.length
+            val line = transcript.substring(start, end).trim()
+            if (line.isNotBlank()) {
+                turns.add(speakerLabel to line)
+            }
+        }
+        return turns
     }
 
     fun streamScriptAssistant(

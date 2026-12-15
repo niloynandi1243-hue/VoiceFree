@@ -10,9 +10,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 sealed interface DownloadResult {
-    data class SavedToDownloads(val displayPath: String) : DownloadResult
+    data class SavedToDownloads(val displayPath: String, val savedUri: Uri? = null) : DownloadResult
     data class RequiresSafPicker(val suggestedFileName: String, val mimeType: String) : DownloadResult
     data class Failed(val message: String) : DownloadResult
 }
@@ -21,14 +24,18 @@ object AudioStorageExporter {
 
     fun buildSafeFileName(title: String, sourceFile: File): String {
         val ext = sourceFile.extension.ifBlank { "wav" }
-        val sanitized = title
-            .replace(Regex("[\\\\/:*?\"<>|\\n\\r]+"), "_")
+        val asciiSlug = title
+            .replace(Regex("[^A-Za-z0-9_\\- ]+"), " ")
             .trim()
+            .replace(Regex("\\s+"), "_")
+            .take(28)
             .trim('_')
-            .take(48)
-            .ifBlank { "VoiceCraft_Audio" }
-        val suffix = (System.currentTimeMillis() % 10000L).toString().padStart(4, '0')
-        return "${sanitized}_$suffix.$ext"
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        return if (asciiSlug.length >= 3) {
+            "VoiceCraft_${asciiSlug}_$stamp.$ext"
+        } else {
+            "VoiceCraft_Audio_$stamp.$ext"
+        }
     }
 
     fun resolveMimeType(sourceFile: File): String =
@@ -50,40 +57,75 @@ object AudioStorageExporter {
             return@withContext DownloadResult.RequiresSafPicker(fileName, mimeType)
         }
 
+        // Tier 1: MediaStore.Downloads (Downloads/VoiceCraft)
+        writeViaMediaStore(
+            context = context,
+            sourceFile = sourceFile,
+            collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            relativePath = "${Environment.DIRECTORY_DOWNLOADS}/VoiceCraft",
+            fileName = fileName,
+            mimeType = mimeType,
+            displayPrefix = "Downloads/VoiceCraft"
+        )?.let { return@withContext it }
+
+        // Tier 2: MediaStore.Audio.Media (Music/VoiceCraft) for OEM ROMs that restrict Downloads MIME types
+        writeViaMediaStore(
+            context = context,
+            sourceFile = sourceFile,
+            collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            relativePath = "${Environment.DIRECTORY_MUSIC}/VoiceCraft",
+            fileName = fileName,
+            mimeType = mimeType,
+            displayPrefix = "Music/VoiceCraft"
+        )?.let { return@withContext it }
+
+        // Tier 3: Fall back to Android system "Save As" file picker so user can save anywhere
+        DownloadResult.RequiresSafPicker(fileName, mimeType)
+    }
+
+    private fun writeViaMediaStore(
+        context: Context,
+        sourceFile: File,
+        collection: Uri,
+        relativePath: String,
+        fileName: String,
+        mimeType: String,
+        displayPrefix: String
+    ): DownloadResult.SavedToDownloads? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val resolver = context.contentResolver
-        val relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/VoiceCraft"
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, relativeDir)
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
 
         var insertedUri: Uri? = null
-        try {
-            insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return@withContext DownloadResult.Failed("Could not create file in Downloads.")
-
+        return try {
+            insertedUri = resolver.insert(collection, values) ?: return null
             resolver.openOutputStream(insertedUri)?.use { out ->
                 FileInputStream(sourceFile).use { input ->
                     input.copyTo(out)
                 }
-            } ?: return@withContext DownloadResult.Failed("Unable to write audio file to storage.")
+            } ?: run {
+                resolver.delete(insertedUri, null, null)
+                return null
+            }
 
             val publishValues = ContentValues().apply {
-                put(MediaStore.Downloads.IS_PENDING, 0)
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
             resolver.update(insertedUri, publishValues, null, null)
-
-            DownloadResult.SavedToDownloads("Downloads/VoiceCraft/$fileName")
-        } catch (e: Exception) {
+            DownloadResult.SavedToDownloads("$displayPrefix/$fileName", insertedUri)
+        } catch (_: Exception) {
             insertedUri?.let { uri ->
                 try {
                     resolver.delete(uri, null, null)
                 } catch (_: Exception) {
                 }
             }
-            DownloadResult.Failed(e.localizedMessage ?: "Failed to save audio to Downloads.")
+            null
         }
     }
 

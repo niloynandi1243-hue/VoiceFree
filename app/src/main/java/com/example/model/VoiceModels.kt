@@ -185,22 +185,22 @@ enum class VoiceLanguage(
     BENGALI(
         code = "bn-BD",
         label = "বাংলা (Bengali)",
-        sampleText = "জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।"
+        sampleText = "জানো তো… <sigh> কিছু স্মৃতি কখনোই পুরোনো হয় না। <short pause> মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।"
     ),
     ENGLISH_US(
         code = "en-US",
         label = "English (US)",
-        sampleText = "You know… [sighs softly] some moments stay with us forever. [pause] Even in silence, you can still feel every heartbeat."
+        sampleText = "You know… <sigh> some moments stay with us forever. <short pause> Even in silence, you can still feel every heartbeat."
     ),
     ENGLISH_UK(
         code = "en-GB",
         label = "English (UK)",
-        sampleText = "Listen closely… [pause] behind every quiet word lies a story waiting to be felt, not merely heard."
+        sampleText = "Listen closely… <short pause> behind every quiet word lies a story waiting to be felt, not merely heard."
     ),
     HINDI(
         code = "hi-IN",
         label = "हिन्दी (Hindi)",
-        sampleText = "सच कहूँ तो… [sighs softly] कुछ यादें वक़्त के साथ भी फीकी नहीं पड़तीं, बस दिल के और करीब आ जाती हैं।"
+        sampleText = "सच कहूँ तो… <sigh> कुछ यादें वक़्त के साथ भी फीकी नहीं पड़तीं, बस दिल के और करीब आ जाती हैं।"
     )
 }
 

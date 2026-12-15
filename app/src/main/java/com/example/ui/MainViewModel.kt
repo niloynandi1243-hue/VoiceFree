@@ -105,11 +105,17 @@ class MainViewModel(
         val suggestedFileName: String
     )
 
+    data class SnackbarEvent(
+        val message: String,
+        val savedUri: Uri? = null,
+        val mimeType: String = "audio/wav"
+    )
+
     private val _pendingSafDownload = MutableStateFlow<SafDownloadRequest?>(null)
     val pendingSafDownload: StateFlow<SafDownloadRequest?> = _pendingSafDownload.asStateFlow()
 
-    private val _snackbarMessage = MutableStateFlow<String?>(null)
-    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+    private val _snackbarEvent = MutableStateFlow<SnackbarEvent?>(null)
+    val snackbarEvent: StateFlow<SnackbarEvent?> = _snackbarEvent.asStateFlow()
 
     val playbackState: StateFlow<PlaybackState> = playerController.playbackState
 
@@ -269,7 +275,7 @@ class MainViewModel(
         val state = _controls.value
         val trimmed = state.scriptText.trim()
         if (trimmed.isEmpty()) {
-            _snackbarMessage.value = "আগে একটি স্ক্রিপ্ট লিখুন (Enter a script first)."
+            _snackbarEvent.value = SnackbarEvent("আগে একটি স্ক্রিপ্ট লিখুন (Enter a script first).")
             return
         }
         if (state.isHumanizing) return
@@ -283,12 +289,12 @@ class MainViewModel(
                     intensity = state.emotionIntensity
                 )
                 _controls.update { it.copy(scriptText = humanized) }
-                _snackbarMessage.value = "আবেগ ও স্বাভাবিক বিরতি যোগ হয়েছে (${state.selectedMood.shortLabel})"
+                _snackbarEvent.value = SnackbarEvent("আবেগ ও স্বাভাবিক বিরতি যোগ হয়েছে (${state.selectedMood.shortLabel})")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Humanize script failed", e)
-                _snackbarMessage.value = e.localizedMessage ?: "Failed to humanize script."
+                _snackbarEvent.value = SnackbarEvent(e.localizedMessage ?: "Failed to humanize script.")
             } finally {
                 _controls.update { it.copy(isHumanizing = false) }
             }
@@ -369,13 +375,14 @@ class MainViewModel(
                         secondaryVoiceName = state.secondaryVoice.geminiVoiceName
                     )
                 } else {
-                    spokenText = trimmed
                     resolvedMood = if (state.selectedMood == EmotionMood.AUTO) {
                         detectEmotionLocally(trimmed)
                     } else {
                         state.selectedMood
                     }
-                    wasPrompt = false
+                    val expandedOffline = expandOfflinePromptIfNeeded(trimmed, resolvedMood, state.selectedLanguage)
+                    spokenText = expandedOffline.first
+                    wasPrompt = expandedOffline.second
 
                     val adjustedPitch = (state.devicePitch + resolvedMood.offlinePitchOffset * state.emotionIntensity.offlineScale)
                         .coerceIn(0.6f, 1.5f)
@@ -444,7 +451,7 @@ class MainViewModel(
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Voice synthesis timed out", e)
                 _synthesisState.value = SynthesisUiState.Error(
-                    "Voice generation timed out. Try a shorter script or switch to Offline Device mode."
+                    "ভয়েস তৈরিতে সময় বেশি লাগছে (Timed out)। ছোট লেখা দিয়ে চেষ্টা করুন অথবা নিচের Offline বাটনে ট্যাপ করুন।"
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -455,7 +462,7 @@ class MainViewModel(
                     rawMessage.contains("app check", ignoreCase = true) ||
                     rawMessage.contains("403", ignoreCase = true)
                 ) {
-                    "AI server verification failed (403 App Check). If you sideloaded the Debug APK outside AI Studio, tap 'Use Offline Device Voice' below or test in AI Studio Emulator.\n($rawMessage)"
+                    "ফোনে সাইডলোড করা Debug APK থেকে ক্লাউড AI সার্ভার যাচাই (403 App Check) অনুমোদিত নয়। এখনই ভয়েস বানাতে ও ফোনে ডাউনলোড করতে নিচের 'অফলাইন ডিভাইস ভয়েসে বানান' বাটনে ট্যাপ করুন।\n($rawMessage)"
                 } else {
                     rawMessage
                 }
@@ -497,9 +504,9 @@ class MainViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Voice audition failed for ${persona.id}", e)
-                _synthesisState.value = SynthesisUiState.Error(
-                    "Preview failed: ${e.localizedMessage ?: "Check internet connection."}"
-                )
+                val msg = e.localizedMessage ?: "Check internet connection."
+                _snackbarEvent.value = SnackbarEvent("প্রিভিউ প্লে করা যায়নি: $msg")
+                _synthesisState.value = SynthesisUiState.Error("Preview failed: $msg")
             } finally {
                 _controls.update { it.copy(auditioningVoiceId = null) }
             }
@@ -637,7 +644,7 @@ class MainViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Voice sample download failed for ${persona.id}", e)
-                _snackbarMessage.value = e.localizedMessage ?: "Failed to download voice sample."
+                _snackbarEvent.value = SnackbarEvent(e.localizedMessage ?: "Failed to download voice sample.")
             } finally {
                 _controls.update { it.copy(auditioningVoiceId = null) }
             }
@@ -646,10 +653,15 @@ class MainViewModel(
 
     private fun downloadFileToStorage(context: Context, sourceFile: File, title: String) {
         val appContext = context.applicationContext
+        val mime = AudioStorageExporter.resolveMimeType(sourceFile)
         viewModelScope.launch {
             when (val result = AudioStorageExporter.saveClipToPhoneStorage(appContext, sourceFile, title)) {
                 is DownloadResult.SavedToDownloads -> {
-                    _snackbarMessage.value = "Saved to ${result.displayPath}"
+                    _snackbarEvent.value = SnackbarEvent(
+                        message = "✅ ফোনে সেভ হয়েছে: ${result.displayPath}",
+                        savedUri = result.savedUri,
+                        mimeType = mime
+                    )
                 }
                 is DownloadResult.RequiresSafPicker -> {
                     _pendingSafDownload.value = SafDownloadRequest(
@@ -658,7 +670,7 @@ class MainViewModel(
                     )
                 }
                 is DownloadResult.Failed -> {
-                    _snackbarMessage.value = result.message
+                    _snackbarEvent.value = SnackbarEvent(result.message)
                 }
             }
         }
@@ -670,17 +682,36 @@ class MainViewModel(
         if (request == null || destinationUri == null) return
 
         val appContext = context.applicationContext
+        val mime = AudioStorageExporter.resolveMimeType(request.sourceFile)
         viewModelScope.launch {
             val res = AudioStorageExporter.writeToDocumentUri(appContext, request.sourceFile, destinationUri)
-            _snackbarMessage.value = res.fold(
-                onSuccess = { "Saved audio to phone storage!" },
-                onFailure = { it.localizedMessage ?: "Failed to save audio file." }
+            _snackbarEvent.value = res.fold(
+                onSuccess = {
+                    SnackbarEvent(
+                        message = "✅ ফোনের নির্বাচিত ফোল্ডারে সেভ হয়েছে!",
+                        savedUri = destinationUri,
+                        mimeType = mime
+                    )
+                },
+                onFailure = { SnackbarEvent(it.localizedMessage ?: "Failed to save audio file.") }
             )
         }
     }
 
-    fun clearSnackbarMessage() {
-        _snackbarMessage.value = null
+    fun openSavedAudioUri(context: Context, uri: Uri, mimeType: String) {
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(viewIntent, "Open Saved Voice"))
+        } catch (e: Exception) {
+            _snackbarEvent.value = SnackbarEvent("ফাইলটি আপনার ফোনের Files / Downloads ফোল্ডারে সেভ আছে।")
+        }
+    }
+
+    fun clearSnackbarEvent() {
+        _snackbarEvent.value = null
     }
 
     fun shareClip(context: Context, clip: GeneratedClipEntity) {
@@ -704,9 +735,44 @@ class MainViewModel(
         context.startActivity(Intent.createChooser(shareIntent, "Share Voice Clip"))
     }
 
+    private fun expandOfflinePromptIfNeeded(
+        rawInput: String,
+        mood: EmotionMood,
+        language: VoiceLanguage
+    ): Pair<String, Boolean> {
+        val lower = rawInput.lowercase()
+        val isInstruction = Regex("(বলো|তৈরি কর|বানাও|লিখে দাও|শোনাও|ভয়েস তৈরি|গল্প|মেসেজ|create|write|tell me|make a|generate a|story about|speech about)").containsMatchIn(lower)
+        if (!isInstruction) return rawInput to false
+
+        val hasBengali = rawInput.any { it in '\u0980'..'\u09FF' } || language == VoiceLanguage.BENGALI
+        val expanded = if (hasBengali) {
+            when (mood) {
+                EmotionMood.SAD_HEARTFELT -> "জানো তো… বাইরের ওই বৃষ্টির শব্দ শুনলেই মনটা কেমন যেন ভারী হয়ে ওঠে। কিছু মানুষের শূন্যতা সময় পেরোলেও আর ভরে না, শুধু বুকের ভেতর নিঃশব্দে বেঁচে থাকে।"
+                EmotionMood.ROMANTIC_TENDER -> "শোনো… হাজারো ব্যস্ততার মাঝেও তোমার একটা ছোট্ট হাসি আমার পুরো দিনটাকে বদলে দেয়। পাশে থেকো সবসময়, ঠিক এইভাবেই।"
+                EmotionMood.MOTIVATED_BOLD -> "শোনো, আজ হয়তো পথটা কঠিন লাগছে, কিন্তু তুমি থেমে যেও না! নিজের ওপর বিশ্বাস রাখো—তোমার ভেতরের শক্তিই একদিন তোমার সব স্বপ্ন সত্যি করবে!"
+                EmotionMood.FEARFUL_SUSPENSE -> "মাঝরাতে ঘরের সব আলো নিভে যাওয়ার পর… জানালার বাইরে যেন কারো চাপা নিঃশ্বাস শোনা যাচ্ছে। একদম নড়বে না… কেউ যেন খুব কাছ থেকে তাকিয়ে আছে।"
+                EmotionMood.JOYFUL, EmotionMood.EXCITED_AMAZED -> "দারুণ খবর! এতদিনের অপেক্ষার পর অবশেষে আজ সেই সুন্দর দিনটা এসে গেছে! সবার সাথে এই আনন্দ ভাগ করে নিতে মনটা সত্যিই ভরে উঠছে!"
+                EmotionMood.PEACEFUL_CALM -> "একটা গভীর নিঃশ্বাস নাও… সব চিন্তা কিছুক্ষণের জন্য সরিয়ে রাখো। এই শান্ত নীরবতায় মনটাকে একটু বিশ্রাম দাও।"
+                EmotionMood.ANGRY_INTENSE -> "অনেক হয়েছে! আর চুপ করে মেনে নেওয়া সম্ভব নয়। সত্যি আর ন্যায়ের পক্ষে এবার স্পষ্টভাবে কথা বলতেই হবে!"
+                else -> "হ্যালো, কেমন আছো? আজকের দিনটা বেশ সুন্দর, তাই ভাবলাম তোমার সাথে কিছু মনের কথা ভাগ করে নিই।"
+            }
+        } else {
+            when (mood) {
+                EmotionMood.SAD_HEARTFELT -> "You know… listening to the rain outside always brings back quiet memories. Some people leave a silence behind that time never truly fills."
+                EmotionMood.ROMANTIC_TENDER -> "Listen closely… even on the busiest days, one thought of your smile makes everything feel lighter. Stay right here with me."
+                EmotionMood.MOTIVATED_BOLD -> "Stop doubting yourself! Every step you take today, even when nobody is watching, is building the strength you need to win tomorrow."
+                EmotionMood.FEARFUL_SUSPENSE -> "Did you hear that? Right outside the window… footsteps in the dark, stopping right at our door."
+                EmotionMood.JOYFUL, EmotionMood.EXCITED_AMAZED -> "Amazing news! After all that hard work, today is finally our moment to celebrate and smile from the heart!"
+                EmotionMood.PEACEFUL_CALM -> "Take a slow breath in… let your shoulders drop, and allow this quiet moment to bring you peace."
+                else -> "Hey there! I am speaking in a natural, conversational human voice—ready for whatever story you want to bring to life."
+            }
+        }
+        return expanded to true
+    }
+
     private fun buildClipTitle(text: String): String {
         val clean = text
-            .replace(Regex("\\[[^\\]]+]"), "")
+            .replace(Regex("\\[[^\\]]+]|<[^>]+>"), "")
             .replace(Regex("Speaker\\s*[12]:", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+"), " ")
             .trim()

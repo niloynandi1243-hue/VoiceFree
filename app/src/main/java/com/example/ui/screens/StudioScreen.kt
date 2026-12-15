@@ -97,13 +97,12 @@ import com.example.ui.components.WaveformBars
 import com.example.ui.components.formatDurationMs
 
 private val EXPRESSION_CUES = listOf(
-    "[warmly]",
-    "[sighs]",
-    "[laughs]",
-    "[whispers]",
-    "[deep breath]",
-    "[excited]",
-    "[short pause]"
+    "<sigh>",
+    "<laugh>",
+    "<chuckle>",
+    "<whispers>",
+    "<gasp>",
+    "<short pause>"
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -669,7 +668,7 @@ fun StudioScreen(
                                     modifier = Modifier.testTag("retry_offline_button")
                                 ) {
                                     Text(
-                                        text = "Use Offline Device Voice",
+                                        text = "অফলাইন ডিভাইস ভয়েসে বানান (Offline)",
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }

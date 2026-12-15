@@ -96,10 +96,17 @@ class DeviceTtsSynthesizer(context: Context) {
         if (selectedVoice != null) {
             engine.voice = selectedVoice
         } else {
-            val locale = Locale.forLanguageTag(languageCode)
-            val result = engine.setLanguage(locale)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                engine.language = Locale.US
+            val primaryLocale = Locale.forLanguageTag(languageCode)
+            val langPrefix = primaryLocale.language.lowercase()
+            val installedMatch = engine.voices
+                ?.filter { !it.isNetworkConnectionRequired && it.locale.language.equals(langPrefix, ignoreCase = true) }
+                ?.firstOrNull()
+            when {
+                engine.setLanguage(primaryLocale) !in listOf(TextToSpeech.LANG_MISSING_DATA, TextToSpeech.LANG_NOT_SUPPORTED) -> Unit
+                installedMatch != null -> engine.voice = installedMatch
+                langPrefix == "bn" && engine.setLanguage(Locale("bn", "IN")) !in listOf(TextToSpeech.LANG_MISSING_DATA, TextToSpeech.LANG_NOT_SUPPORTED) -> Unit
+                langPrefix == "bn" && engine.setLanguage(Locale("bn")) !in listOf(TextToSpeech.LANG_MISSING_DATA, TextToSpeech.LANG_NOT_SUPPORTED) -> Unit
+                else -> engine.language = Locale.US
             }
         }
 
@@ -107,8 +114,8 @@ class DeviceTtsSynthesizer(context: Context) {
         engine.setSpeechRate(speechRate.coerceIn(0.6f, 1.8f))
 
         val cleanSpeechText = text
-            .replace(Regex("\\[(?:short )?pause]|\\[deep breath]|\\[sighs[^\\]]*]\\s*", RegexOption.IGNORE_CASE), ", ")
-            .replace(Regex("\\[[^\\]]+]"), "")
+            .replace(Regex("[\\[<](?:short )?pause[\\]>]|[\\[<]deep breath[\\]>]|[\\[<]sighs?[^\\]>]*[\\]>]\\s*", RegexOption.IGNORE_CASE), ", ")
+            .replace(Regex("\\[[^\\]]+]|<[^>]+>"), "")
             .replace(Regex("Speaker\\s*[12]:", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+"), " ")
             .trim()

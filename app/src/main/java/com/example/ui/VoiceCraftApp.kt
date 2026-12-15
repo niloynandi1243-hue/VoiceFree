@@ -28,8 +28,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +108,7 @@ fun VoiceCraftApp(viewModel: MainViewModel) {
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val allClips by viewModel.allClips.collectAsStateWithLifecycle()
     val filteredClips by viewModel.filteredClips.collectAsStateWithLifecycle()
-    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val snackbarEvent by viewModel.snackbarEvent.collectAsStateWithLifecycle()
     val pendingSafDownload by viewModel.pendingSafDownload.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -116,10 +118,18 @@ fun VoiceCraftApp(viewModel: MainViewModel) {
         viewModel.completeSafDownload(context, uri)
     }
 
-    LaunchedEffect(snackbarMessage) {
-        val msg = snackbarMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        viewModel.clearSnackbarMessage()
+    LaunchedEffect(snackbarEvent) {
+        val event = snackbarEvent ?: return@LaunchedEffect
+        val actionLabel = if (event.savedUri != null) "Open" else null
+        val result = snackbarHostState.showSnackbar(
+            message = event.message,
+            actionLabel = actionLabel,
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed && event.savedUri != null) {
+            viewModel.openSavedAudioUri(context, event.savedUri, event.mimeType)
+        }
+        viewModel.clearSnackbarEvent()
     }
 
     LaunchedEffect(pendingSafDownload) {

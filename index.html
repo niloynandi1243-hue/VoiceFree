@@ -181,6 +181,7 @@
           <button type="button" class="btn-secondary" id="btnSaveScript">Save</button>
           <button type="button" class="btn-stop" id="btnStop" style="display:none;">Stop</button>
         </div>
+        <div class="status-text" style="font-size:0.8rem;">🌐 ওয়েবসাইটে ভয়েস লাইভ প্লে হয় — ফোনের স্টোরেজে .WAV অডিও ডাউনলোড ও আসল AI ভয়েসের জন্য নিচের Android APK ডাউনলোড করুন।</div>
 
         <details>
           <summary>⚙️ Customize Emotion &amp; Voice (ঐচ্ছিক)</summary>
@@ -416,9 +417,8 @@
     if (window.location.hostname.endsWith('github.io')) {
       const user = window.location.hostname.split('.')[0];
       const parts = window.location.pathname.split('/').filter(Boolean);
-      if (parts.length >= 1) {
-        apkLink.href = `https://github.com/${user}/${parts[0]}/raw/HEAD/app/src/VoiceCraft-debug.apk`;
-      }
+      const repoName = parts.length >= 1 ? parts[0] : `${user}.github.io`;
+      apkLink.href = `https://github.com/${user}/${repoName}/raw/HEAD/app/src/VoiceCraft-debug.apk`;
     }
 
     for (let i = 0; i < 28; i++) {
@@ -608,7 +608,9 @@
       }
 
       speechCancelled = false;
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
       if (allVoices.length === 0) {
         allVoices = window.speechSynthesis.getVoices();
       }
@@ -619,7 +621,7 @@
       const basePitch = clamp(parseFloat(pitchRange.value) + mood.pitchOffset * selectedIntensity, 0.6, 1.5);
 
       const rawTokens = text
-        .split(/(\[[^\]]+\]|…|\.\.\.)/gi)
+        .split(/(\[[^\]]+\]|<[^>]+>|…|\.\.\.)/gi)
         .filter(s => s && s.trim().length > 0);
 
       const steps = [];
@@ -630,19 +632,19 @@
       for (const token of rawTokens) {
         const seg = token.trim();
         const lower = seg.toLowerCase();
-        if (lower === '…' || lower === '...' || lower === '[pause]' || lower === '[short pause]') {
+        if (lower === '…' || lower === '...' || lower === '[pause]' || lower === '[short pause]' || lower === '<short pause>' || lower === '<long pause>') {
           pendingDelayMs += mood.pauseMs;
-        } else if (lower === '[deep breath]' || lower === '[sighs softly]' || lower === '[sighs]') {
+        } else if (lower === '[deep breath]' || lower === '[sighs softly]' || lower === '[sighs]' || lower === '<sigh>' || lower === '<gasp>') {
           cueRateMul = 0.90;
           cuePitchOff = -0.08;
           pendingDelayMs += Math.round(mood.pauseMs * 1.15);
-        } else if (lower === '[whispers]' || lower === '[warmly]' || lower === '[slow]') {
+        } else if (lower === '[whispers]' || lower === '<whispers>' || lower === '[warmly]' || lower === '[slow]') {
           cueRateMul = 0.86;
           cuePitchOff = -0.06;
-        } else if (lower === '[excited]' || lower === '[laughs gently]' || lower === '[laughs]' || lower === '[fast]') {
+        } else if (lower === '[excited]' || lower === '[laughs gently]' || lower === '[laughs]' || lower === '<laugh>' || lower === '<chuckle>' || lower === '[fast]') {
           cueRateMul = 1.12;
           cuePitchOff = 0.12;
-        } else if (!/^\[[^\]]+\]$/.test(lower)) {
+        } else if (!/^(\[[^\]]+\]|<[^>]+>)$/.test(lower)) {
           steps.push({
             text: seg,
             delayBeforeMs: steps.length === 0 ? 0 : pendingDelayMs,
@@ -662,24 +664,32 @@
 
       const targetVoice = pickBestVoiceForText(text, overrideVoiceName);
       const isBengaliText = /[\u0980-\u09FF]/.test(text);
+      const isMobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       let idx = 0;
 
-      if (keepAliveTimer) clearInterval(keepAliveTimer);
-      keepAliveTimer = setInterval(() => {
-        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-          window.speechSynthesis.pause();
-          window.speechSynthesis.resume();
-        }
-      }, 9000);
+      if (keepAliveTimer) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = null;
+      }
+      if (!isMobileBrowser) {
+        keepAliveTimer = setInterval(() => {
+          if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+            window.speechSynthesis.pause();
+            window.speechSynthesis.resume();
+          }
+        }, 9000);
+      }
 
-      function speakStep(step, allowFallbackRetry) {
+      function speakStep(step, fallbackTier) {
         if (speechCancelled) { setPlayingUI(false); return; }
         const utt = new SpeechSynthesisUtterance(step.text);
-        if (allowFallbackRetry && targetVoice) {
+        if (fallbackTier === 0 && targetVoice) {
           utt.voice = targetVoice;
           utt.lang = targetVoice.lang;
-        } else if (allowFallbackRetry && isBengaliText) {
+        } else if (fallbackTier === 0 && isBengaliText) {
           utt.lang = 'bn-BD';
+        } else if (fallbackTier === 1 && isBengaliText) {
+          utt.lang = 'bn-IN';
         }
         utt.rate = clamp(baseRate * step.rateMul, 0.6, 1.6);
         utt.pitch = clamp(basePitch + step.pitchOff, 0.6, 1.5);
@@ -693,24 +703,24 @@
           const next = steps[idx];
           if (next.delayBeforeMs > 0) {
             setPlayingUI(true, `Natural pause (${mood.label})…`);
-            setTimeout(() => speakStep(next, true), next.delayBeforeMs);
+            setTimeout(() => speakStep(next, 0), next.delayBeforeMs);
           } else {
-            speakStep(next, true);
+            speakStep(next, 0);
           }
         };
         utt.onerror = () => {
-          if (allowFallbackRetry) {
-            speakStep(step, false);
+          if (fallbackTier < 2) {
+            speakStep(step, fallbackTier + 1);
           } else {
             setPlayingUI(false, isBengaliText && !targetVoice
-              ? 'ব্রাউজারে বাংলা ভয়েস প্যাক নেই — আসল AI বাংলা ভয়েসের জন্য নিচের Android APK ব্যবহার করুন।'
+              ? 'ব্রাউজারে বাংলা ভয়েস প্যাক নেই — আসল AI বাংলা ভয়েস ও .WAV ডাউনলোডের জন্য নিচের Android APK ব্যবহার করুন।'
               : 'ব্রাউজার ভয়েস প্লে করা যায়নি। নিচের Android APK ডাউনলোড করে ব্যবহার করুন।');
           }
         };
         window.speechSynthesis.speak(utt);
       }
 
-      speakStep(steps[0], true);
+      speakStep(steps[0], 0);
     }
 
     btnSpeak.addEventListener('click', speakFromStudio);
