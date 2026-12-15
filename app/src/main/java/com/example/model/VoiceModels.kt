@@ -13,6 +13,124 @@ enum class VoiceCategory(val label: String) {
     CALM("Calm & ASMR")
 }
 
+enum class EmotionMood(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val prosodyDirective: String,
+    val offlinePitchOffset: Float,
+    val offlineSpeedMultiplier: Float,
+    val accentHex: Long
+) {
+    NATURAL(
+        id = "natural",
+        label = "স্বাভাবিক • Natural",
+        shortLabel = "Natural",
+        prosodyDirective = "Speak like a real person in genuine conversation—relaxed breathing, natural warmth, subtle pitch rise and fall, never robotic or flat.",
+        offlinePitchOffset = 0.0f,
+        offlineSpeedMultiplier = 1.0f,
+        accentHex = 0xFF00E5FF
+    ),
+    JOYFUL(
+        id = "joyful",
+        label = "আনন্দিত • Joyful",
+        shortLabel = "Joyful",
+        prosodyDirective = "Speak with genuine happiness and a bright smile in your voice—lively melody, warm lightheartedness, gentle joyful energy.",
+        offlinePitchOffset = 0.12f,
+        offlineSpeedMultiplier = 1.08f,
+        accentHex = 0xFF34D399
+    ),
+    SAD_HEARTFELT(
+        id = "sad",
+        label = "দুঃখিত / আবেগী • Sad",
+        shortLabel = "Sad",
+        prosodyDirective = "Speak with deep heartfelt sorrow and emotional vulnerability—soft breathy tone, unhurried emotional pacing, heavy poignant pauses, subtle tremor of feeling.",
+        offlinePitchOffset = -0.14f,
+        offlineSpeedMultiplier = 0.84f,
+        accentHex = 0xFF60A5FA
+    ),
+    ROMANTIC_TENDER(
+        id = "romantic",
+        label = "কোমল / রোমান্টিক • Tender",
+        shortLabel = "Tender",
+        prosodyDirective = "Speak with intimate tenderness, affection, and gentle warmth—soft closeness, lingering pauses, loving sincerity in every word.",
+        offlinePitchOffset = -0.04f,
+        offlineSpeedMultiplier = 0.88f,
+        accentHex = 0xFFF472B6
+    ),
+    EXCITED_AMAZED(
+        id = "excited",
+        label = "উত্তেজিত • Excited",
+        shortLabel = "Excited",
+        prosodyDirective = "Speak with sparkling excitement, wonder, and authentic human enthusiasm—dynamic pitch swings, crisp energy, eager breath.",
+        offlinePitchOffset = 0.18f,
+        offlineSpeedMultiplier = 1.16f,
+        accentHex = 0xFFF59E0B
+    ),
+    ANGRY_INTENSE(
+        id = "angry",
+        label = "রাগান্বিত / তীব্র • Intense",
+        shortLabel = "Intense",
+        prosodyDirective = "Speak with raw human frustration, firmness, and sharp emotional intensity—strong stressed consonants, urgent assertive cadence.",
+        offlinePitchOffset = -0.08f,
+        offlineSpeedMultiplier = 1.12f,
+        accentHex = 0xFFFF6B7A
+    ),
+    FEARFUL_SUSPENSE(
+        id = "fearful",
+        label = "ভীত / সাসপেন্স • Suspense",
+        shortLabel = "Suspense",
+        prosodyDirective = "Speak with hushed nervous tension and suspense—tightened breath, cautious whispers, sudden suspenseful pauses as if sensing danger.",
+        offlinePitchOffset = 0.06f,
+        offlineSpeedMultiplier = 0.90f,
+        accentHex = 0xFFA78BFA
+    ),
+    PEACEFUL_CALM(
+        id = "calm",
+        label = "শান্ত / প্রশান্ত • Peaceful",
+        shortLabel = "Peaceful",
+        prosodyDirective = "Speak with serene peace and mindful tranquility—slow soothing breath, silky soft tone, comforting calm presence.",
+        offlinePitchOffset = -0.07f,
+        offlineSpeedMultiplier = 0.86f,
+        accentHex = 0xFF22D3EE
+    ),
+    MOTIVATED_BOLD(
+        id = "motivated",
+        label = "আত্মবিশ্বাসী • Inspiring",
+        shortLabel = "Inspiring",
+        prosodyDirective = "Speak with heartfelt conviction, confidence, and inspiring passion—deep resonant chest tone, purposeful pauses that move the listener.",
+        offlinePitchOffset = -0.03f,
+        offlineSpeedMultiplier = 1.02f,
+        accentHex = 0xFF818CF8
+    )
+}
+
+enum class EmotionIntensity(
+    val id: String,
+    val label: String,
+    val directive: String,
+    val offlineScale: Float
+) {
+    SUBTLE(
+        id = "subtle",
+        label = "Subtle",
+        directive = "Keep the emotion natural, understated, and grounded.",
+        offlineScale = 0.5f
+    ),
+    EXPRESSIVE(
+        id = "expressive",
+        label = "Expressive",
+        directive = "Express the emotion clearly with natural human breathing, organic inflection, and realistic pauses.",
+        offlineScale = 1.0f
+    ),
+    DEEP(
+        id = "deep",
+        label = "Deep Human",
+        directive = "Deliver a deeply immersive, cinematic human performance—let the emotion shape every breath, pause, sigh, and pitch shift vividly.",
+        offlineScale = 1.35f
+    )
+}
+
 enum class DeliveryStyle(
     val id: String,
     val label: String,
@@ -20,33 +138,33 @@ enum class DeliveryStyle(
 ) {
     NATURAL(
         id = "natural",
-        label = "Natural",
-        promptDirective = "Speak naturally with balanced pacing and clear articulation."
+        label = "Conversational",
+        promptDirective = "Deliver like a real person talking naturally face-to-face."
     ),
     STORYTELLER(
         id = "storyteller",
         label = "Storyteller",
-        promptDirective = "Speak like an engaging audiobook narrator with warm, expressive cadence and thoughtful pauses."
+        promptDirective = "Deliver like a captivating human audiobook narrator with vivid rhythm."
     ),
     ENERGETIC(
         id = "energetic",
-        label = "Energetic",
-        promptDirective = "Speak with upbeat, high-energy enthusiasm suitable for YouTube Shorts and Reels."
+        label = "Creator Reels",
+        promptDirective = "Deliver with crisp modern creator pacing for Reels and Shorts."
     ),
     NEWS_ANCHOR(
         id = "news",
         label = "Broadcast",
-        promptDirective = "Speak with crisp, authoritative broadcast news clarity and steady rhythm."
+        promptDirective = "Deliver with clear, poised broadcast journalism articulation."
     ),
     CALM_WHISPER(
         id = "calm",
-        label = "Soft & Calm",
-        promptDirective = "Speak softly, gently, and soothingly in a relaxed, intimate tone."
+        label = "Intimate Close",
+        promptDirective = "Deliver close to the microphone in a soft, intimate, gentle voice."
     ),
     DRAMATIC(
         id = "dramatic",
-        label = "Dramatic",
-        promptDirective = "Speak with cinematic intensity, emotional contrast, and dramatic pauses."
+        label = "Cinematic",
+        promptDirective = "Deliver like a seasoned film actor performing a powerful scene."
     )
 }
 
@@ -58,22 +176,22 @@ enum class VoiceLanguage(
     BENGALI(
         code = "bn-BD",
         label = "বাংলা (Bengali)",
-        sampleText = "স্বাগতম ভয়েসক্রাফট স্টুডিওতে! এখন একদম বিনামূল্যে আপনার গল্প, রিলস আর পডকাস্টের জন্য জীবন্ত ভয়েসওভার তৈরি করুন।"
+        sampleText = "জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।"
     ),
     ENGLISH_US(
         code = "en-US",
         label = "English (US)",
-        sampleText = "Welcome to VoiceCraft Studio. Craft expressive, lifelike voiceovers for your stories, reels, and podcasts in seconds."
+        sampleText = "You know… [sighs softly] some moments stay with us forever. [pause] Even in silence, you can still feel every heartbeat."
     ),
     ENGLISH_UK(
         code = "en-GB",
         label = "English (UK)",
-        sampleText = "Good evening. Step into a world of crisp narration and studio-grade AI voice synthesis, completely free."
+        sampleText = "Listen closely… [pause] behind every quiet word lies a story waiting to be felt, not merely heard."
     ),
     HINDI(
         code = "hi-IN",
         label = "हिन्दी (Hindi)",
-        sampleText = "वॉइसक्राफ्ट स्टूडियो में आपका स्वागत है। अपनी कहानियों और वीडियो के लिए शानदार आवाज़ तुरंत तैयार करें।"
+        sampleText = "सच कहूँ तो… [sighs softly] कुछ यादें वक़्त के साथ भी फीकी नहीं पड़तीं, बस दिल के और करीब आ जाती हैं।"
     )
 }
 
@@ -214,6 +332,7 @@ data class DeviceVoiceOption(
 )
 
 enum class ScriptAssistantMode(val title: String, val subtitle: String) {
+    HUMANIZE_EMOTION("Humanize Emotion", "Auto-detect mood & add lifelike sighs, pauses, and warmth"),
     WRITE_NEW("Write Script", "Generate a fresh voiceover script from your idea"),
     POLISH_EXPRESSIVE("Add Expression", "Enhance pacing and emotion cues for natural delivery"),
     TRANSLATE_BENGALI("To Bengali", "Translate and adapt script into natural Bengali"),

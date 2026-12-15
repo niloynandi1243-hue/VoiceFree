@@ -21,6 +21,8 @@ import com.example.data.local.GeneratedClipEntity
 import com.example.data.local.VoiceCraftDatabase
 import com.example.model.DeliveryStyle
 import com.example.model.DeviceVoiceOption
+import com.example.model.EmotionIntensity
+import com.example.model.EmotionMood
 import com.example.model.ScriptAssistantMode
 import com.example.model.VoiceCatalog
 import com.example.model.VoiceEngine
@@ -61,6 +63,10 @@ data class StudioControlsState(
     val secondaryVoice: VoicePersona = VoiceCatalog.personas[1],
     val selectedEngine: VoiceEngine = VoiceEngine.AI_NEURAL,
     val selectedStyle: DeliveryStyle = DeliveryStyle.NATURAL,
+    val selectedMood: EmotionMood = EmotionMood.NATURAL,
+    val emotionIntensity: EmotionIntensity = EmotionIntensity.EXPRESSIVE,
+    val autoHumanize: Boolean = false,
+    val isHumanizing: Boolean = false,
     val selectedLanguage: VoiceLanguage = VoiceLanguage.BENGALI,
     val deviceVoices: List<DeviceVoiceOption> = emptyList(),
     val selectedDeviceVoiceName: String? = null,
@@ -128,6 +134,9 @@ class MainViewModel(
                         secondaryVoice = VoiceCatalog.findById(prefs.secondaryVoiceId),
                         selectedEngine = prefs.selectedEngine,
                         selectedStyle = prefs.selectedStyle,
+                        selectedMood = prefs.selectedMood,
+                        emotionIntensity = prefs.emotionIntensity,
+                        autoHumanize = prefs.autoHumanize,
                         selectedLanguage = prefs.selectedLanguage,
                         devicePitch = prefs.devicePitch,
                         deviceSpeed = prefs.deviceSpeed
@@ -223,6 +232,51 @@ class MainViewModel(
         viewModelScope.launch { preferencesRepository.updateStyle(style) }
     }
 
+    fun selectMood(mood: EmotionMood) {
+        _controls.update { it.copy(selectedMood = mood) }
+        viewModelScope.launch { preferencesRepository.updateMood(mood) }
+    }
+
+    fun selectIntensity(intensity: EmotionIntensity) {
+        _controls.update { it.copy(emotionIntensity = intensity) }
+        viewModelScope.launch { preferencesRepository.updateIntensity(intensity) }
+    }
+
+    fun toggleAutoHumanize(enabled: Boolean) {
+        _controls.update { it.copy(autoHumanize = enabled) }
+        viewModelScope.launch { preferencesRepository.updateAutoHumanize(enabled) }
+    }
+
+    fun humanizeCurrentScript() {
+        val state = _controls.value
+        val trimmed = state.scriptText.trim()
+        if (trimmed.isEmpty()) {
+            _snackbarMessage.value = "আগে একটি স্ক্রিপ্ট লিখুন (Enter a script first)."
+            return
+        }
+        if (state.isHumanizing) return
+
+        viewModelScope.launch {
+            _controls.update { it.copy(isHumanizing = true) }
+            try {
+                val humanized = aiVoiceService.humanizeScriptForEmotion(
+                    rawText = trimmed,
+                    mood = state.selectedMood,
+                    intensity = state.emotionIntensity
+                )
+                _controls.update { it.copy(scriptText = humanized) }
+                _snackbarMessage.value = "আবেগ ও স্বাভাবিক বিরতি যোগ হয়েছে (${state.selectedMood.shortLabel})"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Humanize script failed", e)
+                _snackbarMessage.value = e.localizedMessage ?: "Failed to humanize script."
+            } finally {
+                _controls.update { it.copy(isHumanizing = false) }
+            }
+        }
+    }
+
     fun selectLanguage(language: VoiceLanguage) {
         _controls.update { current ->
             val matchingDeviceVoice = current.deviceVoices.firstOrNull {
@@ -264,31 +318,55 @@ class MainViewModel(
         viewModelScope.launch {
             _synthesisState.value = SynthesisUiState.Synthesizing(state.selectedEngine.label)
             try {
+                val spokenText = if (
+                    state.selectedEngine == VoiceEngine.AI_NEURAL &&
+                    state.autoHumanize &&
+                    !state.isMultiSpeaker
+                ) {
+                    aiVoiceService.humanizeScriptForEmotion(
+                        rawText = trimmed,
+                        mood = state.selectedMood,
+                        intensity = state.emotionIntensity
+                    )
+                } else {
+                    trimmed
+                }
+
+                if (spokenText != trimmed) {
+                    _controls.update { it.copy(scriptText = spokenText) }
+                }
+
                 val timestamp = System.currentTimeMillis()
                 val filePrefix = "vc_${timestamp}"
                 val metadata = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
                     aiVoiceService.synthesizeSpeechToFile(
-                        text = trimmed,
+                        text = spokenText,
                         outputDir = clipRepository.audioOutputDir,
                         fileNamePrefix = filePrefix,
                         primaryVoiceName = state.selectedVoice.geminiVoiceName,
                         style = state.selectedStyle,
+                        mood = state.selectedMood,
+                        intensity = state.emotionIntensity,
                         isMultiSpeaker = state.isMultiSpeaker,
                         secondaryVoiceName = state.secondaryVoice.geminiVoiceName
                     )
                 } else {
+                    val adjustedPitch = (state.devicePitch + state.selectedMood.offlinePitchOffset * state.emotionIntensity.offlineScale)
+                        .coerceIn(0.6f, 1.5f)
+                    val adjustedSpeed = (state.deviceSpeed * (1f + (state.selectedMood.offlineSpeedMultiplier - 1f) * state.emotionIntensity.offlineScale))
+                        .coerceIn(0.6f, 1.6f)
                     deviceTtsSynthesizer.synthesizeToWavFile(
-                        text = trimmed,
+                        text = spokenText,
                         outputDir = clipRepository.audioOutputDir,
                         fileNamePrefix = filePrefix,
                         languageCode = state.selectedLanguage.code,
                         deviceVoiceName = state.selectedDeviceVoiceName,
-                        pitch = state.devicePitch,
-                        speechRate = state.deviceSpeed
+                        pitch = adjustedPitch,
+                        speechRate = adjustedSpeed
                     )
                 }
 
-                val clipTitle = buildClipTitle(trimmed)
+                val clipTitle = buildClipTitle(spokenText)
                 val voiceLabel = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
                     if (state.isMultiSpeaker) {
                         "${state.selectedVoice.displayName.substringBefore(" (")} & ${state.secondaryVoice.displayName.substringBefore(" (")}"
@@ -303,11 +381,15 @@ class MainViewModel(
                 val saved = clipRepository.saveClip(
                     GeneratedClipEntity(
                         title = clipTitle,
-                        scriptText = trimmed,
+                        scriptText = spokenText,
                         voiceId = state.selectedVoice.id,
                         voiceDisplayName = voiceLabel,
                         engineType = state.selectedEngine.badge,
-                        styleLabel = if (state.selectedEngine == VoiceEngine.AI_NEURAL) state.selectedStyle.label else "${String.format("%.1f", state.deviceSpeed)}x",
+                        styleLabel = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
+                            "${state.selectedMood.shortLabel} • ${state.selectedStyle.label}"
+                        } else {
+                            "${state.selectedMood.shortLabel} • ${String.format("%.1f", state.deviceSpeed)}x"
+                        },
                         languageLabel = state.selectedLanguage.label,
                         filePath = metadata.filePath,
                         durationMs = metadata.durationMs,
@@ -386,7 +468,8 @@ class MainViewModel(
                 aiVoiceService.streamScriptAssistant(
                     topicOrDraft = cleaned,
                     mode = mode,
-                    language = _controls.value.selectedLanguage
+                    language = _controls.value.selectedLanguage,
+                    mood = _controls.value.selectedMood
                 ).collect { partial ->
                     finalOutput = partial
                     _assistantState.value = ScriptAssistantUiState.Streaming(partial)

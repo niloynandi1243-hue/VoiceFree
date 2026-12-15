@@ -3,11 +3,14 @@ package com.example.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.DeliveryStyle
+import com.example.model.EmotionIntensity
+import com.example.model.EmotionMood
 import com.example.model.VoiceEngine
 import com.example.model.VoiceLanguage
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +23,9 @@ data class StudioPreferences(
     val secondaryVoiceId: String = "charon",
     val selectedEngine: VoiceEngine = VoiceEngine.AI_NEURAL,
     val selectedStyle: DeliveryStyle = DeliveryStyle.NATURAL,
+    val selectedMood: EmotionMood = EmotionMood.NATURAL,
+    val emotionIntensity: EmotionIntensity = EmotionIntensity.EXPRESSIVE,
+    val autoHumanize: Boolean = false,
     val selectedLanguage: VoiceLanguage = VoiceLanguage.BENGALI,
     val devicePitch: Float = 1.0f,
     val deviceSpeed: Float = 1.0f
@@ -31,6 +37,9 @@ class StudioPreferencesRepository(private val context: Context) {
         val SECONDARY_VOICE_ID = stringPreferencesKey("secondary_voice_id")
         val ENGINE = stringPreferencesKey("selected_engine")
         val STYLE = stringPreferencesKey("selected_style")
+        val MOOD = stringPreferencesKey("selected_mood")
+        val INTENSITY = stringPreferencesKey("emotion_intensity")
+        val AUTO_HUMANIZE = booleanPreferencesKey("auto_humanize")
         val LANGUAGE = stringPreferencesKey("selected_language")
         val PITCH = floatPreferencesKey("device_pitch")
         val SPEED = floatPreferencesKey("device_speed")
@@ -46,6 +55,13 @@ class StudioPreferencesRepository(private val context: Context) {
             selectedStyle = prefs[Keys.STYLE]?.let { id ->
                 DeliveryStyle.entries.firstOrNull { it.id == id }
             } ?: DeliveryStyle.NATURAL,
+            selectedMood = prefs[Keys.MOOD]?.let { id ->
+                EmotionMood.entries.firstOrNull { it.id == id }
+            } ?: EmotionMood.NATURAL,
+            emotionIntensity = prefs[Keys.INTENSITY]?.let { id ->
+                EmotionIntensity.entries.firstOrNull { it.id == id }
+            } ?: EmotionIntensity.EXPRESSIVE,
+            autoHumanize = prefs[Keys.AUTO_HUMANIZE] ?: false,
             selectedLanguage = prefs[Keys.LANGUAGE]?.let { code ->
                 VoiceLanguage.entries.firstOrNull { it.code == code }
             } ?: VoiceLanguage.BENGALI,
@@ -68,6 +84,18 @@ class StudioPreferencesRepository(private val context: Context) {
 
     suspend fun updateStyle(style: DeliveryStyle) {
         context.studioDataStore.edit { it[Keys.STYLE] = style.id }
+    }
+
+    suspend fun updateMood(mood: EmotionMood) {
+        context.studioDataStore.edit { it[Keys.MOOD] = mood.id }
+    }
+
+    suspend fun updateIntensity(intensity: EmotionIntensity) {
+        context.studioDataStore.edit { it[Keys.INTENSITY] = intensity.id }
+    }
+
+    suspend fun updateAutoHumanize(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.AUTO_HUMANIZE] = enabled }
     }
 
     suspend fun updateLanguage(language: VoiceLanguage) {

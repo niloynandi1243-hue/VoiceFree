@@ -53,7 +53,7 @@ fun ScriptAssistantSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var promptText by remember { mutableStateOf(initialDraft) }
-    var selectedMode by remember { mutableStateOf(ScriptAssistantMode.WRITE_NEW) }
+    var selectedMode by remember { mutableStateOf(ScriptAssistantMode.HUMANIZE_EMOTION) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -79,12 +79,12 @@ fun ScriptAssistantSheet(
                 )
                 Column {
                     Text(
-                        text = "AI Script & Tone Writer",
+                        text = "AI Emotion & Script Director",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Free Gemini scriptwriter with expressive voice cues",
+                        text = "Free Gemini scriptwriter with lifelike human feelings & pauses",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

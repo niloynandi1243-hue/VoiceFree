@@ -3,6 +3,8 @@ package com.example.ai
 import android.util.Log
 import com.example.audio.WavAudioUtils
 import com.example.model.DeliveryStyle
+import com.example.model.EmotionIntensity
+import com.example.model.EmotionMood
 import com.example.model.ScriptAssistantMode
 import com.example.model.VoiceLanguage
 import com.google.firebase.Firebase
@@ -61,11 +63,12 @@ class AiVoiceService {
     private val scriptSystemInstruction = content {
         text(
             """
-            You are an expert voiceover scriptwriter for VoiceCraft Studio.
-            Write clean, ready-to-read spoken scripts only. Do not include markdown headers,
-            bullet explanations, or commentary outside the script itself.
-            You may use subtle expressive cue tags like [warmly], [excited], [whispers],
-            [sighs], [laughs], or [pause] sparingly when helpful.
+            You are an expert voiceover director and scriptwriter for VoiceCraft Studio.
+            Write clean, ready-to-read spoken scripts only. Never add markdown headers,
+            explanations, or commentary outside the script itself.
+            Use natural human vocal cues sparingly when appropriate, such as [warmly],
+            [sighs softly], [laughs gently], [whispers], [voice trembling], [deep breath],
+            [excited], or [pause], while keeping the spoken text natural in its original language.
             """.trimIndent()
         )
     }
@@ -90,6 +93,44 @@ class AiVoiceService {
         createScriptModel(FALLBACK_SCRIPT_MODEL, ThinkingLevel.MINIMAL)
     }
 
+    private val fastDirectorModel by lazy {
+        createScriptModel(FALLBACK_SCRIPT_MODEL, ThinkingLevel.MINIMAL)
+    }
+
+    suspend fun humanizeScriptForEmotion(
+        rawText: String,
+        mood: EmotionMood,
+        intensity: EmotionIntensity
+    ): String {
+        val cleaned = rawText.trim()
+        if (cleaned.isEmpty()) return rawText
+
+        val prompt = """
+            Prepare the following spoken text so a neural TTS voice performs it like a real human being
+            feeling "${mood.shortLabel}" (${mood.prosodyDirective}) at "${intensity.label}" intensity.
+            Rules:
+            - Keep the exact language (e.g., Bengali, English, Hindi) and all original meaning/words intact.
+            - Insert 1 to 4 natural human punctuation/vocal cues such as ellipses (…), [pause], [sighs softly],
+              [warm chuckle], [deep breath], or [whispers] ONLY where a real human speaker would breathe or feel emotion.
+            - Return ONLY the prepared spoken text with no explanation or quotes.
+
+            Text:
+            $cleaned
+        """.trimIndent()
+
+        return try {
+            val response = withTimeout(12_000L) {
+                fastDirectorModel.generateContent(prompt)
+            }
+            response.text?.trim()?.takeIf { it.isNotBlank() } ?: cleaned
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Auto-humanize skipped due to error; using original text", e)
+            cleaned
+        }
+    }
+
     @OptIn(PublicPreviewAPI::class)
     suspend fun synthesizeSpeechToFile(
         text: String,
@@ -97,6 +138,8 @@ class AiVoiceService {
         fileNamePrefix: String,
         primaryVoiceName: String,
         style: DeliveryStyle,
+        mood: EmotionMood = EmotionMood.NATURAL,
+        intensity: EmotionIntensity = EmotionIntensity.EXPRESSIVE,
         isMultiSpeaker: Boolean = false,
         secondaryVoiceName: String? = null
     ): WavAudioUtils.AudioMetadata = withContext(Dispatchers.IO) {
@@ -121,17 +164,24 @@ class AiVoiceService {
             }
         )
 
+        val humanDirection = """
+            Emotional state / mood: ${mood.shortLabel} — ${mood.prosodyDirective}
+            Emotional depth: ${intensity.label} — ${intensity.directive}
+            Delivery style: ${style.promptDirective}
+            Realism guidance: Sound authentically human with natural breath cadence, organic micro-pauses on commas and ellipses, genuine vocal warmth and emotional nuance—never flat or robotic.
+        """.trimIndent()
+
         val promptText = if (isMultiSpeaker && !secondaryVoiceName.isNullOrBlank()) {
             """
-            Style direction: ${style.promptDirective}
-            Read the following two-speaker conversation aloud using Speaker 1 and Speaker 2:
+            $humanDirection
+            Perform the following two-speaker dialogue aloud naturally using Speaker 1 and Speaker 2:
 
             $text
             """.trimIndent()
         } else {
             """
-            Style direction: ${style.promptDirective}
-            Speak the following text aloud naturally and verbatim:
+            $humanDirection
+            Perform the following text aloud naturally and emotionally verbatim:
 
             $text
             """.trimIndent()
@@ -182,30 +232,40 @@ class AiVoiceService {
     fun streamScriptAssistant(
         topicOrDraft: String,
         mode: ScriptAssistantMode,
-        language: VoiceLanguage
+        language: VoiceLanguage,
+        mood: EmotionMood = EmotionMood.NATURAL
     ): Flow<String> = flow {
         val prompt = when (mode) {
-            ScriptAssistantMode.WRITE_NEW -> """
-                Write a vivid, natural 35-70 word voiceover script in ${language.label} about:
+            ScriptAssistantMode.HUMANIZE_EMOTION -> """
+                Analyze the emotional feeling and state of mind of this text, and adapt it so a voice actor
+                performs it like a deeply real human feeling "${mood.shortLabel}" (${mood.prosodyDirective}).
+                Keep the same language and core words, adding natural breath pauses (…) and subtle cues like
+                [sighs softly], [warmly], [whispers], or [pause] where a real person would pause or feel emotion:
                 "$topicOrDraft"
-                Output only the spoken lines.
+            """.trimIndent()
+
+            ScriptAssistantMode.WRITE_NEW -> """
+                Write a vivid, deeply human 35-70 word voiceover script in ${language.label} with a "${mood.shortLabel}"
+                emotional tone (${mood.prosodyDirective}) about:
+                "$topicOrDraft"
+                Output only the spoken lines with subtle human cues like [pause] or [warmly] if fitting.
             """.trimIndent()
 
             ScriptAssistantMode.POLISH_EXPRESSIVE -> """
-                Rewrite this script to sound more engaging, rhythmic, and lifelike for AI voiceover,
-                preserving the original language and meaning while adding subtle delivery cues like [warmly] or [pause]:
+                Rewrite this script to sound like a real emotional human speaker, preserving the original language
+                and meaning while adding subtle delivery cues like [warmly], [sighs softly], or [pause]:
                 "$topicOrDraft"
             """.trimIndent()
 
             ScriptAssistantMode.TRANSLATE_BENGALI -> """
-                Translate and culturally adapt this text into natural, fluent spoken Bengali (বাংলা)
-                suitable for voiceover narration:
+                Translate and culturally adapt this text into natural, heartfelt spoken Bengali (বাংলা)
+                suitable for an emotional human voiceover:
                 "$topicOrDraft"
             """.trimIndent()
 
             ScriptAssistantMode.PODCAST_DIALOGUE -> """
-                Turn this topic or draft into a short, lively 4-line podcast dialogue in ${language.label}
-                strictly formatted with "Speaker 1:" and "Speaker 2:" prefixes:
+                Turn this topic or draft into a short, lively 4-line human conversation in ${language.label}
+                strictly formatted with "Speaker 1:" and "Speaker 2:" prefixes, reflecting natural emotion:
                 "$topicOrDraft"
             """.trimIndent()
         }
