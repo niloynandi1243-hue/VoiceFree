@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">VoiceCraft</string>
+    <string name="studio_tagline">Free Personal AI Voice Studio</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_voices">Voices</string>
+    <string name="nav_library">Library</string>
+    <string name="generate_voice">Generate Voice</string>
+    <string name="generating_voice">Synthesizing Voice…</string>
+    <string name="ai_write_script">AI Write</string>
+    <string name="sample_script">Sample</string>
+    <string name="clear_script">Clear</string>
+    <string name="export_audio">Share</string>
+    <string name="download_audio">Download</string>
+    <string name="empty_library_title">No voice clips yet</string>
+    <string name="empty_library_subtitle">Write or generate a script in the Studio tab to create your first lifelike voiceover.</string>
+    <string name="script_placeholder">Write your script in বাংলা, English, or हिन्दी…\nTip: Use [warmly], [excited], or [pause] for expressive AI delivery.</string>
+    <string name="dialogue_placeholder">Speaker 1: Hello and welcome to the podcast!\nSpeaker 2: Thanks for having me, let’s dive right in.</string>
+</resources>

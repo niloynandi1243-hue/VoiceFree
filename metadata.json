@@ -1,0 +1,8 @@
+{
+  "name": "VoiceCraft",
+  "description": "Free AI voice generator and personal studio inspired by ElevenLabs, with expressive AI voices, tone and style controls, script assistant, and offline device voice playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
