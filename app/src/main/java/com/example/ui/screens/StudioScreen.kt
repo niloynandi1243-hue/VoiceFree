@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
@@ -84,6 +85,8 @@ import com.example.data.local.GeneratedClipEntity
 import com.example.model.DeliveryStyle
 import com.example.model.EmotionIntensity
 import com.example.model.EmotionMood
+import com.example.model.QuickPromptCatalog
+import com.example.model.QuickPromptIdea
 import com.example.model.VoiceCatalog
 import com.example.model.VoiceEngine
 import com.example.model.VoiceLanguage
@@ -113,6 +116,7 @@ fun StudioScreen(
     onScriptChange: (String) -> Unit,
     onClearScript: () -> Unit,
     onInsertTag: (String) -> Unit,
+    onQuickPrompt: (QuickPromptIdea) -> Unit,
     onLoadSample: (Boolean) -> Unit,
     onOpenAssistant: () -> Unit,
     onSelectEngine: (VoiceEngine) -> Unit,
@@ -137,6 +141,7 @@ fun StudioScreen(
     modifier: Modifier = Modifier
 ) {
     var pickerTarget by remember { mutableStateOf<Int?>(null) } // 1 = primary, 2 = secondary, 3 = device
+    var showCustomizeSettings by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     Box(
@@ -373,7 +378,7 @@ fun StudioScreen(
                 }
             }
 
-            // Script Editor Card
+            // Script & Prompt Editor Card
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -388,11 +393,22 @@ fun StudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Script",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Write Text or Prompt",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (controls.selectedMood == EmotionMood.AUTO) {
+                                    "✨ অটো ইমোশন চালু — লিখলেই আবেগ বুঝে মানুষের মতো বলবে"
+                                } else {
+                                    "Active Mood: ${controls.selectedMood.label}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         if (controls.scriptText.isNotEmpty()) {
                             IconButton(
                                 onClick = onClearScript,
@@ -408,105 +424,12 @@ fun StudioScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onOpenAssistant,
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .testTag("ai_write_script_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.ai_write_script),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-
-                        if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
-                            Surface(
-                                onClick = { if (!controls.isHumanizing) onHumanizeScript() },
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .heightIn(min = 38.dp)
-                                    .testTag("humanize_script_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    if (controls.isHumanizing) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoFixHigh,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = if (controls.isHumanizing) "Humanizing…" else "Humanize Emotion",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-
-                        Surface(
-                            onClick = { onLoadSample(controls.isMultiSpeaker) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .testTag("sample_script_button")
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.sample_script),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
                     OutlinedTextField(
                         value = controls.scriptText,
                         onValueChange = onScriptChange,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 148.dp, max = 240.dp)
+                            .heightIn(min = 136.dp, max = 230.dp)
                             .testTag("script_input"),
                         placeholder = {
                             Text(
@@ -515,7 +438,7 @@ fun StudioScreen(
                                 } else {
                                     stringResource(R.string.script_placeholder)
                                 },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                             )
                         },
                         shape = RoundedCornerShape(16.dp),
@@ -527,301 +450,147 @@ fun StudioScreen(
                         )
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
-                                "Tap cue to insert:"
-                            } else {
-                                "Device offline TTS active"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${controls.scriptText.length} chars",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
+                    // 1-Tap Instant Prompt Ideas
                     if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            EXPRESSION_CUES.forEach { cue ->
+                            QuickPromptCatalog.ideas.forEach { idea ->
                                 Surface(
-                                    onClick = { onInsertTag(cue) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    onClick = { onQuickPrompt(idea) },
+                                    shape = RoundedCornerShape(50),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                    modifier = Modifier.heightIn(min = 36.dp)
                                 ) {
-                                    Text(
-                                        text = cue,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = idea.chipLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
 
-            // Emotion & Mood (আবেগ ও মনের অবস্থা) Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, Color(controls.selectedMood.accentHex).copy(alpha = 0.45f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Psychology,
-                                contentDescription = null,
-                                tint = Color(controls.selectedMood.accentHex),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Emotion & Mood • আবেগ ও মনের অবস্থা",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        EmotionMood.entries.forEach { mood ->
-                            val isSelected = controls.selectedMood == mood
-                            val moodColor = Color(mood.accentHex)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onSelectMood(mood) },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(moodColor)
-                                    )
-                                },
-                                label = { Text(mood.label) },
-                                modifier = Modifier.testTag("mood_${mood.id}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = moodColor.copy(alpha = 0.18f),
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    selectedBorderColor = moodColor,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Emotional Depth",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EmotionIntensity.entries.forEach { intensity ->
-                            val selected = controls.emotionIntensity == intensity
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectIntensity(intensity) },
-                                label = { Text(intensity.label) },
-                                modifier = Modifier.testTag("intensity_${intensity.id}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            )
-                        }
-                    }
-
-                    if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
+                            Surface(
+                                onClick = onOpenAssistant,
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .heightIn(min = 36.dp)
+                                    .testTag("ai_write_script_button")
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 10.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(
-                                        text = "Auto-Humanize Voice",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = "স্বয়ংক্রিয়ভাবে শ্বাস, আবেগ ও মানুষের মতো বিরতি যোগ করবে",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = stringResource(R.string.ai_write_script),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }
-                                Switch(
-                                    checked = controls.autoHumanize,
-                                    onCheckedChange = onToggleAutoHumanize,
-                                    modifier = Modifier.testTag("auto_humanize_switch")
-                                )
                             }
-                        }
-                    } else {
-                        Text(
-                            text = "Offline mode automatically adapts pitch & speed to match ${controls.selectedMood.shortLabel} (${controls.emotionIntensity.label}).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
 
-            // Delivery & Language Controls Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Voice Settings",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                            if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
+                                Surface(
+                                    onClick = { if (!controls.isHumanizing) onHumanizeScript() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .heightIn(min = 36.dp)
+                                        .testTag("humanize_script_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (controls.isHumanizing) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(13.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.AutoFixHigh,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (controls.isHumanizing) "Humanizing…" else "Humanize",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
 
-                    Text(
-                        text = "Language",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        VoiceLanguage.entries.forEach { lang ->
-                            FilterChip(
-                                selected = controls.selectedLanguage == lang,
-                                onClick = { onSelectLanguage(lang) },
-                                label = { Text(lang.label) }
-                            )
-                        }
-                    }
-
-                    if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
-                        Text(
-                            text = "Delivery Style",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            DeliveryStyle.entries.forEach { style ->
-                                FilterChip(
-                                    selected = controls.selectedStyle == style,
-                                    onClick = { onSelectStyle(style) },
-                                    label = { Text(style.label) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            Surface(
+                                onClick = { onLoadSample(controls.isMultiSpeaker) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .heightIn(min = 36.dp)
+                                    .testTag("sample_script_button")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.sample_script),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
-                                )
+                                }
                             }
                         }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Pitch", style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    text = "${String.format("%.2f", controls.devicePitch)}x",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Slider(
-                                value = controls.devicePitch,
-                                onValueChange = { onUpdateDeviceTuning(it, controls.deviceSpeed) },
-                                valueRange = 0.6f..1.5f
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Speed", style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    text = "${String.format("%.2f", controls.deviceSpeed)}x",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Slider(
-                                value = controls.deviceSpeed,
-                                onValueChange = { onUpdateDeviceTuning(controls.devicePitch, it) },
-                                valueRange = 0.6f..1.6f
-                            )
-                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${controls.scriptText.length} chars",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
 
-            // Generate CTA Button
+            // Primary Generate CTA Button — right up front for 1-tap ElevenLabs-like creation
             val isSynthesizing = synthesisState is SynthesisUiState.Synthesizing
             Button(
                 onClick = onGenerateSpeech,
@@ -900,11 +669,12 @@ fun StudioScreen(
                     val isThisPlaying = playbackState.activeClipId == clip.id && playbackState.isPlaying
                     val isThisLoaded = playbackState.activeClipId == clip.id
                     val progress = if (isThisLoaded) playbackState.progress else 0f
+                    val moodColor = Color(success.detectedMood.accentHex)
 
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                        border = BorderStroke(1.dp, moodColor.copy(alpha = 0.65f))
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -916,11 +686,23 @@ fun StudioScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Ready to Play",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.tertiary
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = moodColor.copy(alpha = 0.18f)
+                                        ) {
+                                            Text(
+                                                text = "✨ ${success.detectedMood.label}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = moodColor,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = clip.title,
                                         style = MaterialTheme.typography.titleMedium,
@@ -935,6 +717,34 @@ fun StudioScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
+                            }
+
+                            if (success.wasGeneratedFromPrompt) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = clip.scriptText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        TextButton(
+                                            onClick = { onScriptChange(clip.scriptText) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(30.dp)
+                                        ) {
+                                            Text("Load Script to Edit", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
 
                             WaveformBars(
@@ -997,6 +807,288 @@ fun StudioScreen(
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Optional Fine-Tune Card (Collapsed by default so beginners experience zero hassle)
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showCustomizeSettings = !showCustomizeSettings }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Customize Emotion & Voice (ঐচ্ছিক)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${controls.selectedMood.shortLabel} • ${controls.emotionIntensity.label} • ${controls.selectedLanguage.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = if (showCustomizeSettings) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "Toggle voice settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showCustomizeSettings) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp)
+                                .padding(bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
+                                Text(
+                                    text = "Insert Human Cue",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    EXPRESSION_CUES.forEach { cue ->
+                                        Surface(
+                                            onClick = { onInsertTag(cue) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Text(
+                                                text = cue,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Psychology,
+                                    contentDescription = null,
+                                    tint = Color(controls.selectedMood.accentHex),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Emotion & Mood • আবেগ ও মনের অবস্থা",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                EmotionMood.entries.forEach { mood ->
+                                    val isSelected = controls.selectedMood == mood
+                                    val moodColor = Color(mood.accentHex)
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { onSelectMood(mood) },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(moodColor)
+                                            )
+                                        },
+                                        label = { Text(mood.label) },
+                                        modifier = Modifier.testTag("mood_${mood.id}"),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = moodColor.copy(alpha = 0.18f),
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isSelected,
+                                            selectedBorderColor = moodColor,
+                                            borderColor = MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Emotional Depth",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                EmotionIntensity.entries.forEach { intensity ->
+                                    val selected = controls.emotionIntensity == intensity
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onSelectIntensity(intensity) },
+                                        label = { Text(intensity.label) },
+                                        modifier = Modifier.testTag("intensity_${intensity.id}"),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    )
+                                }
+                            }
+
+                            if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Auto-Humanize Voice",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "প্রম্পট ও লেখা থেকে স্বয়ংক্রিয়ভাবে শ্বাস, আবেগ ও বিরতি যোগ করবে",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = controls.autoHumanize,
+                                            onCheckedChange = onToggleAutoHumanize,
+                                            modifier = Modifier.testTag("auto_humanize_switch")
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = "Language",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                VoiceLanguage.entries.forEach { lang ->
+                                    FilterChip(
+                                        selected = controls.selectedLanguage == lang,
+                                        onClick = { onSelectLanguage(lang) },
+                                        label = { Text(lang.label) }
+                                    )
+                                }
+                            }
+
+                            if (controls.selectedEngine == VoiceEngine.AI_NEURAL) {
+                                Text(
+                                    text = "Delivery Style",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    DeliveryStyle.entries.forEach { style ->
+                                        FilterChip(
+                                            selected = controls.selectedStyle == style,
+                                            onClick = { onSelectStyle(style) },
+                                            label = { Text(style.label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        )
+                                    }
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("Pitch", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            text = "${String.format("%.2f", controls.devicePitch)}x",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = controls.devicePitch,
+                                        onValueChange = { onUpdateDeviceTuning(it, controls.deviceSpeed) },
+                                        valueRange = 0.6f..1.5f
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("Speed", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            text = "${String.format("%.2f", controls.deviceSpeed)}x",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Slider(
+                                        value = controls.deviceSpeed,
+                                        onValueChange = { onUpdateDeviceTuning(controls.devicePitch, it) },
+                                        valueRange = 0.6f..1.6f
+                                    )
                                 }
                             }
                         }

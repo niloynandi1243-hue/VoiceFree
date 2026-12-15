@@ -23,9 +23,9 @@ data class StudioPreferences(
     val secondaryVoiceId: String = "charon",
     val selectedEngine: VoiceEngine = VoiceEngine.AI_NEURAL,
     val selectedStyle: DeliveryStyle = DeliveryStyle.NATURAL,
-    val selectedMood: EmotionMood = EmotionMood.NATURAL,
+    val selectedMood: EmotionMood = EmotionMood.AUTO,
     val emotionIntensity: EmotionIntensity = EmotionIntensity.EXPRESSIVE,
-    val autoHumanize: Boolean = false,
+    val autoHumanize: Boolean = true,
     val selectedLanguage: VoiceLanguage = VoiceLanguage.BENGALI,
     val devicePitch: Float = 1.0f,
     val deviceSpeed: Float = 1.0f
@@ -57,11 +57,11 @@ class StudioPreferencesRepository(private val context: Context) {
             } ?: DeliveryStyle.NATURAL,
             selectedMood = prefs[Keys.MOOD]?.let { id ->
                 EmotionMood.entries.firstOrNull { it.id == id }
-            } ?: EmotionMood.NATURAL,
+            } ?: EmotionMood.AUTO,
             emotionIntensity = prefs[Keys.INTENSITY]?.let { id ->
                 EmotionIntensity.entries.firstOrNull { it.id == id }
             } ?: EmotionIntensity.EXPRESSIVE,
-            autoHumanize = prefs[Keys.AUTO_HUMANIZE] ?: false,
+            autoHumanize = prefs[Keys.AUTO_HUMANIZE] ?: true,
             selectedLanguage = prefs[Keys.LANGUAGE]?.let { code ->
                 VoiceLanguage.entries.firstOrNull { it.code == code }
             } ?: VoiceLanguage.BENGALI,

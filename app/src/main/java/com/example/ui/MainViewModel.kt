@@ -23,11 +23,13 @@ import com.example.model.DeliveryStyle
 import com.example.model.DeviceVoiceOption
 import com.example.model.EmotionIntensity
 import com.example.model.EmotionMood
+import com.example.model.QuickPromptIdea
 import com.example.model.ScriptAssistantMode
 import com.example.model.VoiceCatalog
 import com.example.model.VoiceEngine
 import com.example.model.VoiceLanguage
 import com.example.model.VoicePersona
+import com.example.model.detectEmotionLocally
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +47,11 @@ private const val TAG = "MainViewModel"
 sealed interface SynthesisUiState {
     data object Idle : SynthesisUiState
     data class Synthesizing(val engineLabel: String) : SynthesisUiState
-    data class Success(val clip: GeneratedClipEntity) : SynthesisUiState
+    data class Success(
+        val clip: GeneratedClipEntity,
+        val detectedMood: EmotionMood = EmotionMood.NATURAL,
+        val wasGeneratedFromPrompt: Boolean = false
+    ) : SynthesisUiState
     data class Error(val message: String) : SynthesisUiState
 }
 
@@ -63,9 +69,9 @@ data class StudioControlsState(
     val secondaryVoice: VoicePersona = VoiceCatalog.personas[1],
     val selectedEngine: VoiceEngine = VoiceEngine.AI_NEURAL,
     val selectedStyle: DeliveryStyle = DeliveryStyle.NATURAL,
-    val selectedMood: EmotionMood = EmotionMood.NATURAL,
+    val selectedMood: EmotionMood = EmotionMood.AUTO,
     val emotionIntensity: EmotionIntensity = EmotionIntensity.EXPRESSIVE,
-    val autoHumanize: Boolean = false,
+    val autoHumanize: Boolean = true,
     val isHumanizing: Boolean = false,
     val selectedLanguage: VoiceLanguage = VoiceLanguage.BENGALI,
     val deviceVoices: List<DeviceVoiceOption> = emptyList(),
@@ -175,6 +181,18 @@ class MainViewModel(
                 else -> "$existing $tag "
             }
             current.copy(scriptText = updated)
+        }
+    }
+
+    fun loadQuickPrompt(idea: QuickPromptIdea) {
+        _controls.update {
+            it.copy(
+                scriptText = idea.promptText,
+                isMultiSpeaker = idea.isDialogue && it.selectedEngine == VoiceEngine.AI_NEURAL
+            )
+        }
+        if (_synthesisState.value !is SynthesisUiState.Synthesizing) {
+            generateSpeech()
         }
     }
 
@@ -311,49 +329,66 @@ class MainViewModel(
         val state = _controls.value
         val trimmed = state.scriptText.trim()
         if (trimmed.isEmpty()) {
-            _synthesisState.value = SynthesisUiState.Error("Please enter or generate a script before creating audio.")
+            _synthesisState.value = SynthesisUiState.Error("যেকোনো লেখা বা প্রম্পট লিখুন (Enter text or a prompt first).")
             return
         }
 
         viewModelScope.launch {
             _synthesisState.value = SynthesisUiState.Synthesizing(state.selectedEngine.label)
             try {
-                val spokenText = if (
-                    state.selectedEngine == VoiceEngine.AI_NEURAL &&
-                    state.autoHumanize &&
-                    !state.isMultiSpeaker
-                ) {
-                    aiVoiceService.humanizeScriptForEmotion(
-                        rawText = trimmed,
-                        mood = state.selectedMood,
-                        intensity = state.emotionIntensity
-                    )
-                } else {
-                    trimmed
-                }
-
-                if (spokenText != trimmed) {
-                    _controls.update { it.copy(scriptText = spokenText) }
-                }
-
                 val timestamp = System.currentTimeMillis()
                 val filePrefix = "vc_${timestamp}"
+
+                val spokenText: String
+                val resolvedMood: EmotionMood
+                val wasPrompt: Boolean
+
                 val metadata = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
+                    val prepared = if (state.selectedMood == EmotionMood.AUTO || state.autoHumanize) {
+                        aiVoiceService.prepareZeroFrictionPerformance(
+                            rawInput = trimmed,
+                            requestedMood = state.selectedMood,
+                            intensity = state.emotionIntensity,
+                            language = state.selectedLanguage,
+                            autoHumanize = state.autoHumanize,
+                            isMultiSpeaker = state.isMultiSpeaker
+                        )
+                    } else {
+                        AiVoiceService.PreparedPerformance(
+                            spokenScript = trimmed,
+                            resolvedMood = state.selectedMood,
+                            actingNote = state.selectedMood.prosodyDirective,
+                            wasGeneratedFromPrompt = false
+                        )
+                    }
+                    spokenText = prepared.spokenScript
+                    resolvedMood = prepared.resolvedMood
+                    wasPrompt = prepared.wasGeneratedFromPrompt
+
                     aiVoiceService.synthesizeSpeechToFile(
                         text = spokenText,
                         outputDir = clipRepository.audioOutputDir,
                         fileNamePrefix = filePrefix,
                         primaryVoiceName = state.selectedVoice.geminiVoiceName,
                         style = state.selectedStyle,
-                        mood = state.selectedMood,
+                        mood = resolvedMood,
                         intensity = state.emotionIntensity,
+                        actingNote = prepared.actingNote,
                         isMultiSpeaker = state.isMultiSpeaker,
                         secondaryVoiceName = state.secondaryVoice.geminiVoiceName
                     )
                 } else {
-                    val adjustedPitch = (state.devicePitch + state.selectedMood.offlinePitchOffset * state.emotionIntensity.offlineScale)
+                    spokenText = trimmed
+                    resolvedMood = if (state.selectedMood == EmotionMood.AUTO) {
+                        detectEmotionLocally(trimmed)
+                    } else {
+                        state.selectedMood
+                    }
+                    wasPrompt = false
+
+                    val adjustedPitch = (state.devicePitch + resolvedMood.offlinePitchOffset * state.emotionIntensity.offlineScale)
                         .coerceIn(0.6f, 1.5f)
-                    val adjustedSpeed = (state.deviceSpeed * (1f + (state.selectedMood.offlineSpeedMultiplier - 1f) * state.emotionIntensity.offlineScale))
+                    val adjustedSpeed = (state.deviceSpeed * (1f + (resolvedMood.offlineSpeedMultiplier - 1f) * state.emotionIntensity.offlineScale))
                         .coerceIn(0.6f, 1.6f)
                     deviceTtsSynthesizer.synthesizeToWavFile(
                         text = spokenText,
@@ -378,6 +413,20 @@ class MainViewModel(
                         ?.displayLabel ?: "Device Voice (${state.selectedLanguage.code})"
                 }
 
+                val styleBadge = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
+                    if (state.selectedMood == EmotionMood.AUTO) {
+                        "Auto • ${resolvedMood.shortLabel}"
+                    } else {
+                        "${resolvedMood.shortLabel} • ${state.selectedStyle.label}"
+                    }
+                } else {
+                    if (state.selectedMood == EmotionMood.AUTO) {
+                        "Auto • ${resolvedMood.shortLabel}"
+                    } else {
+                        "${resolvedMood.shortLabel} • ${String.format("%.1f", state.deviceSpeed)}x"
+                    }
+                }
+
                 val saved = clipRepository.saveClip(
                     GeneratedClipEntity(
                         title = clipTitle,
@@ -385,11 +434,7 @@ class MainViewModel(
                         voiceId = state.selectedVoice.id,
                         voiceDisplayName = voiceLabel,
                         engineType = state.selectedEngine.badge,
-                        styleLabel = if (state.selectedEngine == VoiceEngine.AI_NEURAL) {
-                            "${state.selectedMood.shortLabel} • ${state.selectedStyle.label}"
-                        } else {
-                            "${state.selectedMood.shortLabel} • ${String.format("%.1f", state.deviceSpeed)}x"
-                        },
+                        styleLabel = styleBadge,
                         languageLabel = state.selectedLanguage.label,
                         filePath = metadata.filePath,
                         durationMs = metadata.durationMs,
@@ -399,7 +444,11 @@ class MainViewModel(
                     )
                 )
 
-                _synthesisState.value = SynthesisUiState.Success(saved)
+                _synthesisState.value = SynthesisUiState.Success(
+                    clip = saved,
+                    detectedMood = resolvedMood,
+                    wasGeneratedFromPrompt = wasPrompt
+                )
                 playerController.playNew(saved.id, saved.filePath, saved.durationMs)
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Voice synthesis timed out", e)

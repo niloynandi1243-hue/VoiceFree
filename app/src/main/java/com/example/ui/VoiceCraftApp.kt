@@ -235,6 +235,7 @@ fun VoiceCraftApp(viewModel: MainViewModel) {
                                 onScriptChange = viewModel::updateScriptText,
                                 onClearScript = viewModel::clearScript,
                                 onInsertTag = viewModel::insertTag,
+                                onQuickPrompt = viewModel::loadQuickPrompt,
                                 onLoadSample = viewModel::loadSampleScript,
                                 onOpenAssistant = {
                                     viewModel.resetAssistantState()

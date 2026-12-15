@@ -116,6 +116,8 @@
     .apk-info p { font-size: 0.86rem; color: var(--muted); max-width: 480px; }
     .actions-main { display: flex; gap: 10px; flex-wrap: wrap; }
     .empty-state { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 0.92rem; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--cyan); list-style: none; }
+    details[open] summary { margin-bottom: 12px; }
   </style>
 </head>
 <body>
@@ -127,10 +129,10 @@
         </div>
         <div>
           <h1>VoiceCraft Studio</h1>
-          <div class="subtitle">Human-Like Emotional Voice Generator (বাংলা ও English)</div>
+          <div class="subtitle">Auto-Emotion Human Voice Generator (বাংলা ও English)</div>
         </div>
       </div>
-      <span class="pill-free">100% FREE • NO LOGIN</span>
+      <span class="pill-free">✨ AUTO EMOTION • FREE</span>
     </section>
 
     <nav class="tabs" aria-label="Studio navigation">
@@ -142,86 +144,91 @@
     <section class="panel active" id="panel-studio">
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Script Editor</span>
+          <div>
+            <span class="card-title">Write Anything</span>
+            <div class="status-text" style="color:var(--cyan);">✨ অটো ইমোশন চালু — লিখলেই আবেগ বুঝে মানুষের মতো বলবে</div>
+          </div>
           <div class="btn-row">
-            <button type="button" class="btn-chip" id="btnSampleBn">বাংলা স্যাম্পল</button>
-            <button type="button" class="btn-chip" id="btnSampleEn">English Sample</button>
             <button type="button" class="btn-chip" id="btnClear">Clear</button>
           </div>
         </div>
 
-        <textarea id="scriptInput" placeholder="এখানে আপনার স্ক্রিপ্ট লিখুন (বাংলা, English বা हिन्दी)…">জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।</textarea>
+        <textarea id="scriptInput" placeholder="এখানে আপনার কথা লিখুন (বাংলা, English বা हिन्दी)… অ্যাপ নিজেই আবেগ বুঝে নেবে।">জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।</textarea>
 
-        <div class="card-header">
-          <div class="btn-row">
-            <button type="button" class="btn-chip cue-btn" data-cue="[warmly]">+ [warmly]</button>
-            <button type="button" class="btn-chip cue-btn" data-cue="[sighs softly]">+ [sighs softly]</button>
-            <button type="button" class="btn-chip cue-btn" data-cue="[whispers]">+ [whispers]</button>
-            <button type="button" class="btn-chip cue-btn" data-cue="[deep breath]">+ [deep breath]</button>
-            <button type="button" class="btn-chip cue-btn" data-cue="[pause]">+ [pause]</button>
-          </div>
-          <span class="mono" id="charCount">0 chars</span>
-        </div>
-
-        <div>
-          <div class="status-text" style="margin-bottom:8px;">Emotion &amp; Mood • আবেগ ও মনের অবস্থা</div>
-          <div class="btn-row" id="moodRow">
-            <button type="button" class="btn-chip mood-btn active" data-mood="natural"><span class="mood-dot" style="background:#00E5FF"></span> স্বাভাবিক • Natural</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="joyful"><span class="mood-dot" style="background:#34D399"></span> আনন্দিত • Joyful</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="sad"><span class="mood-dot" style="background:#60A5FA"></span> দুঃখিত / আবেগী • Sad</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="romantic"><span class="mood-dot" style="background:#F472B6"></span> কোমল • Tender</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="excited"><span class="mood-dot" style="background:#F59E0B"></span> উত্তেজিত • Excited</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="angry"><span class="mood-dot" style="background:#FF6B7A"></span> তীব্র • Intense</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="fearful"><span class="mood-dot" style="background:#A78BFA"></span> সাসপেন্স • Suspense</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="calm"><span class="mood-dot" style="background:#22D3EE"></span> প্রশান্ত • Peaceful</button>
-            <button type="button" class="btn-chip mood-btn" data-mood="motivated"><span class="mood-dot" style="background:#818CF8"></span> আত্মবিশ্বাসী • Inspiring</button>
-          </div>
-        </div>
-
-        <div class="card-header">
-          <div class="btn-row" id="intensityRow">
-            <span class="status-text" style="align-self:center;">Depth:</span>
-            <button type="button" class="btn-chip intensity-btn" data-intensity="0.5">Subtle</button>
-            <button type="button" class="btn-chip intensity-btn active" data-intensity="1.0">Expressive</button>
-            <button type="button" class="btn-chip intensity-btn" data-intensity="1.35">Deep Human</button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <label>
-            Active Voice
-            <select id="voiceSelect"></select>
-          </label>
-          <label>
-            Language Filter
-            <select id="langFilter">
-              <option value="all">All Languages</option>
-              <option value="bn">বাংলা (Bengali)</option>
-              <option value="en">English</option>
-              <option value="hi">हिन्दी (Hindi)</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="grid-2">
-          <label>
-            <span>Speed: <span class="mono" id="rateVal">1.00x</span></span>
-            <input type="range" id="rateRange" min="0.6" max="1.6" step="0.05" value="1.0" />
-          </label>
-          <label>
-            <span>Pitch: <span class="mono" id="pitchVal">1.00x</span></span>
-            <input type="range" id="pitchRange" min="0.6" max="1.5" step="0.05" value="1.0" />
-          </label>
+        <div class="btn-row">
+          <button type="button" class="btn-chip quick-sample" data-text="জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনটা আজ বড়ই ভারী।">💔 আবেগী</button>
+          <button type="button" class="btn-chip quick-sample" data-text="তোমার হাসিটা দেখলে [warmly] সব ক্লান্তি নিমিষেই হারিয়ে যায়। ভালোবাসি তোমায়।">❤️ রোমান্টিক</button>
+          <button type="button" class="btn-chip quick-sample" data-text="কখনো হাল ছেড়ো না! তোমার স্বপ্ন পূরণের শক্তি তোমার নিজের ভেতরেই আছে, আজই শুরু করো!">🔥 মোটিভেশনাল</button>
+          <button type="button" class="btn-chip quick-sample" data-text="[whispers] গভীর রাতে জানালার বাইরে যেন কারো পায়ের শব্দ শোনা যাচ্ছে… [pause] সাবধান!">👻 রহস্য</button>
+          <button type="button" class="btn-chip quick-sample" data-text="দারুণ খবর! [excited] আজকের দিনটা সত্যিই আনন্দের, সবাইকে অনেক শুভেচ্ছা!">😊 আনন্দ</button>
         </div>
 
         <div class="visualizer" id="visualizer" aria-hidden="true"></div>
-        <div class="status-text" id="statusText">Ready to speak</div>
+        <div class="status-text" id="statusText">Ready • Auto-Emotion enabled</div>
 
         <div class="actions-main">
-          <button type="button" class="btn-primary" id="btnSpeak">Generate &amp; Play Voice</button>
-          <button type="button" class="btn-secondary" id="btnSaveScript">Save to History</button>
+          <button type="button" class="btn-primary" id="btnSpeak">Generate &amp; Play Human Voice</button>
+          <button type="button" class="btn-secondary" id="btnSaveScript">Save</button>
           <button type="button" class="btn-stop" id="btnStop" style="display:none;">Stop</button>
         </div>
+
+        <details>
+          <summary>⚙️ Customize Emotion &amp; Voice (ঐচ্ছিক)</summary>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <div class="status-text" style="margin-bottom:8px;">Emotion &amp; Mood • আবেগ ও মনের অবস্থা</div>
+              <div class="btn-row" id="moodRow">
+                <button type="button" class="btn-chip mood-btn active" data-mood="auto"><span class="mood-dot" style="background:#00E5FF"></span> ✨ অটো • Auto</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="natural"><span class="mood-dot" style="background:#38BDF8"></span> স্বাভাবিক • Natural</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="joyful"><span class="mood-dot" style="background:#34D399"></span> আনন্দিত • Joyful</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="sad"><span class="mood-dot" style="background:#60A5FA"></span> দুঃখিত • Sad</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="romantic"><span class="mood-dot" style="background:#F472B6"></span> কোমল • Tender</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="excited"><span class="mood-dot" style="background:#F59E0B"></span> উত্তেজিত • Excited</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="angry"><span class="mood-dot" style="background:#FF6B7A"></span> তীব্র • Intense</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="fearful"><span class="mood-dot" style="background:#A78BFA"></span> সাসপেন্স • Suspense</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="calm"><span class="mood-dot" style="background:#22D3EE"></span> প্রশান্ত • Peaceful</button>
+                <button type="button" class="btn-chip mood-btn" data-mood="motivated"><span class="mood-dot" style="background:#818CF8"></span> আত্মবিশ্বাসী • Inspiring</button>
+              </div>
+            </div>
+
+            <div class="card-header">
+              <div class="btn-row" id="intensityRow">
+                <span class="status-text" style="align-self:center;">Depth:</span>
+                <button type="button" class="btn-chip intensity-btn" data-intensity="0.5">Subtle</button>
+                <button type="button" class="btn-chip intensity-btn active" data-intensity="1.0">Expressive</button>
+                <button type="button" class="btn-chip intensity-btn" data-intensity="1.35">Deep Human</button>
+              </div>
+              <span class="mono" id="charCount">0 chars</span>
+            </div>
+
+            <div class="grid-2">
+              <label>
+                Active Voice
+                <select id="voiceSelect"></select>
+              </label>
+              <label>
+                Language Filter
+                <select id="langFilter">
+                  <option value="all">All Languages</option>
+                  <option value="bn">বাংলা (Bengali)</option>
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="grid-2">
+              <label>
+                <span>Speed: <span class="mono" id="rateVal">1.00x</span></span>
+                <input type="range" id="rateRange" min="0.6" max="1.6" step="0.05" value="1.0" />
+              </label>
+              <label>
+                <span>Pitch: <span class="mono" id="pitchVal">1.00x</span></span>
+                <input type="range" id="pitchRange" min="0.6" max="1.5" step="0.05" value="1.0" />
+              </label>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -249,7 +256,7 @@
     <section class="apk-box">
       <div class="apk-info">
         <h2>VoiceCraft Android App (.APK)</h2>
-        <p>For ultra-realistic neural human emotions, sighs, laughter, 2-speaker podcast dialogue &amp; downloadable .WAV audio files, get the Android app.</p>
+        <p>প্রম্পট দিলেই অটো এআই স্ক্রিপ্ট, আবেগ, দীর্ঘশ্বাস ও ডাউনলোডযোগ্য .WAV অডিওর জন্য অ্যান্ড্রয়েড অ্যাপটি ডাউনলোড করুন।</p>
       </div>
       <a class="btn-link btn-apk" id="apkDownloadLink" href="../app/src/VoiceCraft-debug.apk" download="VoiceCraft-debug.apk">
         Download Android APK
@@ -271,7 +278,21 @@
       motivated: { label: 'Inspiring', pitchOffset: -0.03, rateMul: 1.02, pauseMs: 520 }
     };
 
-    let selectedMood = 'natural';
+    function detectWebMood(text) {
+      const lower = text.toLowerCase();
+      if (/ভয়|রহস্য|অন্ধকার|আতঙ্ক|whisper|scary|ghost|dark|suspense|डर/.test(lower)) return 'fearful';
+      if (/দুঃখ|কষ্ট|কান্না|মন খারাপ|বিরহ|মনে পড়ে|ভারী|স্মৃতি|sad|cry|lonely|sorry|miss|दर्द|उदास/.test(lower)) return 'sad';
+      if (/ভালোবাস|প্রিয়|হৃদয়|কোমল|প্রেম|love|darling|romantic|tender|प्यार/.test(lower)) return 'romantic';
+      if (/রাগ|বিরক্ত|ক্ষোভ|angry|furious|hate|rage|गुस्सा/.test(lower)) return 'angry';
+      if (/সফল|স্বপ্ন|হাল ছেড়ো|এগিয়ে|শক্তি|জয়|motivat|inspire|dream|never give up|जीत/.test(lower)) return 'motivated';
+      if (/দারুণ|অবিশ্বাস্য|চমক|wow|amazing|excited|!!/.test(lower)) return 'excited';
+      if (/খুশি|আনন্দ|হাসি|শুভেচ্ছা|মজা|happy|joy|laugh|congrat|smile|खुशी/.test(lower)) return 'joyful';
+      if (/শান্ত|প্রশান্ত|ঘুম|নীরব|peace|calm|sleep|relax|शांति/.test(lower)) return 'calm';
+      if (/…|\.\.\./.test(text)) return 'sad';
+      return 'natural';
+    }
+
+    let selectedMood = 'auto';
     let selectedIntensity = 1.0;
 
     const scriptInput = document.getElementById('scriptInput');
@@ -338,24 +359,12 @@
     scriptInput.addEventListener('input', updateCharCount);
     updateCharCount();
 
-    document.querySelectorAll('.cue-btn').forEach(btn => {
+    document.querySelectorAll('.quick-sample').forEach(btn => {
       btn.addEventListener('click', () => {
-        const cue = btn.dataset.cue;
-        const val = scriptInput.value;
-        scriptInput.value = val + (val && !val.endsWith(' ') ? ' ' : '') + cue + ' ';
+        scriptInput.value = btn.dataset.text;
         updateCharCount();
-        scriptInput.focus();
+        speakText(scriptInput.value);
       });
-    });
-
-    document.getElementById('btnSampleBn').addEventListener('click', () => {
-      scriptInput.value = 'জানো তো… [sighs softly] কিছু স্মৃতি কখনোই পুরোনো হয় না। [pause] মনের গভীরে যেন আজও সেই একই সুর বেজে ওঠে।';
-      updateCharCount();
-    });
-
-    document.getElementById('btnSampleEn').addEventListener('click', () => {
-      scriptInput.value = 'You know… [sighs softly] some moments stay with us forever. [pause] Even in silence, you can still feel every heartbeat.';
-      updateCharCount();
     });
 
     document.getElementById('btnClear').addEventListener('click', () => {
@@ -372,7 +381,7 @@
     function populateVoices() {
       if (!('speechSynthesis' in window)) {
         voiceSelect.innerHTML = '<option value="">Speech synthesis not supported</option>';
-        voiceGrid.innerHTML = '<div class="empty-state">Your browser does not support Web Speech synthesis. Try Chrome or Edge, or download the Android APK below.</div>';
+        voiceGrid.innerHTML = '<div class="empty-state">Your browser does not support Web Speech synthesis. Download the Android APK below for full AI voices.</div>';
         return;
       }
       allVoices = window.speechSynthesis.getVoices();
@@ -443,7 +452,7 @@
     function setPlayingUI(isPlaying, msg) {
       visualizer.classList.toggle('active', isPlaying);
       btnStop.style.display = isPlaying ? 'inline-flex' : 'none';
-      statusText.textContent = msg || (isPlaying ? 'Speaking live…' : 'Ready to speak');
+      statusText.textContent = msg || (isPlaying ? 'Speaking live…' : 'Ready • Auto-Emotion enabled');
     }
 
     function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
@@ -456,7 +465,8 @@
       speechCancelled = false;
       window.speechSynthesis.cancel();
 
-      const mood = MOOD_PRESETS[selectedMood] || MOOD_PRESETS.natural;
+      const resolvedKey = selectedMood === 'auto' ? detectWebMood(text) : selectedMood;
+      const mood = MOOD_PRESETS[resolvedKey] || MOOD_PRESETS.natural;
       const baseRate = clamp(parseFloat(rateRange.value) * (1 + (mood.rateMul - 1) * selectedIntensity), 0.6, 1.6);
       const basePitch = clamp(parseFloat(pitchRange.value) + mood.pitchOffset * selectedIntensity, 0.6, 1.5);
 
@@ -475,14 +485,14 @@
         const lower = seg.toLowerCase();
 
         if (lower === '…' || lower === '...' || lower === '[pause]') {
-          setPlayingUI(true, `Breathing pause (${mood.label})…`);
+          setPlayingUI(true, `Natural pause (${mood.label})…`);
           setTimeout(speakNext, mood.pauseMs);
           return;
         }
         if (lower === '[deep breath]' || lower === '[sighs softly]' || lower === '[sighs]') {
           cueRateMul = 0.90;
           cuePitchOff = -0.08;
-          setPlayingUI(true, 'Emotional sigh pause…');
+          setPlayingUI(true, `Emotional breath (${mood.label})…`);
           setTimeout(speakNext, Math.round(mood.pauseMs * 1.15));
           return;
         }
@@ -508,7 +518,7 @@
         else if (langFilter.value === 'bn') { utt.lang = 'bn-BD'; }
         utt.rate = clamp(baseRate * cueRateMul, 0.6, 1.6);
         utt.pitch = clamp(basePitch + cuePitchOff, 0.6, 1.5);
-        utt.onstart = () => setPlayingUI(true, `Speaking (${mood.label})…`);
+        utt.onstart = () => setPlayingUI(true, `✨ ${selectedMood === 'auto' ? 'Auto Emotion: ' : ''}${mood.label}…`);
         utt.onend = () => { cueRateMul = 1.0; cuePitchOff = 0.0; speakNext(); };
         utt.onerror = () => setPlayingUI(false, 'Could not play with selected voice.');
         window.speechSynthesis.speak(utt);
@@ -540,7 +550,7 @@
 
       historyList.innerHTML = '';
       if (!visible.length) {
-        historyList.innerHTML = '<div class="empty-state">No saved scripts yet. Click “Save to History” in the Studio tab.</div>';
+        historyList.innerHTML = '<div class="empty-state">No saved scripts yet. Click “Save” in the Studio tab.</div>';
         return;
       }
 
@@ -549,7 +559,7 @@
         div.className = 'history-item';
         div.innerHTML = `
           <div class="card-header">
-            <span class="voice-meta">${escapeHtml(item.voice || 'System Default')} • ${escapeHtml(item.mood || 'Natural')} • ${item.rate}x</span>
+            <span class="voice-meta">${escapeHtml(item.voice || 'System Default')} • ${escapeHtml(item.mood || 'Auto')} • ${item.rate}x</span>
             <span class="mono">${new Date(item.createdAt).toLocaleDateString()}</span>
           </div>
           <div style="font-size:0.92rem;">${escapeHtml(item.text)}</div>
@@ -575,12 +585,13 @@
     btnSaveScript.addEventListener('click', () => {
       const text = scriptInput.value.trim();
       if (!text) { statusText.textContent = 'Write a script before saving.'; return; }
+      const resolvedKey = selectedMood === 'auto' ? detectWebMood(text) : selectedMood;
       const items = loadHistory();
       items.unshift({
         id: Date.now(),
         text,
         voice: voiceSelect.value || 'System Default',
-        mood: (MOOD_PRESETS[selectedMood] || MOOD_PRESETS.natural).label,
+        mood: (MOOD_PRESETS[resolvedKey] || MOOD_PRESETS.natural).label,
         rate: Number(rateRange.value).toFixed(2),
         createdAt: Date.now()
       });

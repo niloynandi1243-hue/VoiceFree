@@ -22,6 +22,15 @@ enum class EmotionMood(
     val offlineSpeedMultiplier: Float,
     val accentHex: Long
 ) {
+    AUTO(
+        id = "auto",
+        label = "✨ অটো ইমোশন • Auto",
+        shortLabel = "Auto",
+        prosodyDirective = "Automatically understand the exact emotion, feelings, and state of mind from the script or prompt and perform it like a real human.",
+        offlinePitchOffset = 0.0f,
+        offlineSpeedMultiplier = 1.0f,
+        accentHex = 0xFF00E5FF
+    ),
     NATURAL(
         id = "natural",
         label = "স্বাভাবিক • Natural",
@@ -338,3 +347,62 @@ enum class ScriptAssistantMode(val title: String, val subtitle: String) {
     TRANSLATE_BENGALI("To Bengali", "Translate and adapt script into natural Bengali"),
     PODCAST_DIALOGUE("2-Speaker Dialogue", "Turn topic into a Speaker 1 & Speaker 2 conversation")
 }
+
+data class QuickPromptIdea(
+    val chipLabel: String,
+    val promptText: String,
+    val isDialogue: Boolean = false
+)
+
+object QuickPromptCatalog {
+    val ideas: List<QuickPromptIdea> = listOf(
+        QuickPromptIdea(
+            chipLabel = "💔 আবেগী",
+            promptText = "বৃষ্টির রাতে প্রিয় মানুষের কথা মনে পড়ে যাওয়ার একটি আবেগী ও হৃদয়স্পর্শী বাংলা ভয়েস তৈরি করো"
+        ),
+        QuickPromptIdea(
+            chipLabel = "❤️ রোমান্টিক",
+            promptText = "প্রিয়জনকে বলা খুব কোমল ও ভালোবাসায় ভরা একটি ছোট্ট বাংলা মেসেজ তৈরি করো"
+        ),
+        QuickPromptIdea(
+            chipLabel = "🔥 মোটিভেশনাল",
+            promptText = "কখনো হার না মানা নিয়ে আত্মবিশ্বাসী ও অনুপ্রেরণাদায়ক একটি বাংলা ভয়েসওভার তৈরি করো"
+        ),
+        QuickPromptIdea(
+            chipLabel = "👻 রহস্য",
+            promptText = "মাঝরাতের নির্জন রাস্তার এক রহস্যময় ও গা ছমছমে ছোট গল্প ফিসফিসে ভয়েসে শোনাও"
+        ),
+        QuickPromptIdea(
+            chipLabel = "🎙️ পডকাস্ট",
+            promptText = "Speaker 1 আর Speaker 2 এর মধ্যে এআই প্রযুক্তি নিয়ে একটি প্রাণবন্ত ও মজার বাংলা পডকাস্ট আড্ডা তৈরি করো",
+            isDialogue = true
+        )
+    )
+}
+
+fun detectEmotionLocally(text: String): EmotionMood {
+    val lower = text.lowercase()
+    val sadKeys = listOf("দুঃখ", "কষ্ট", "কান্না", "মন খারাপ", "বিরহ", "অশ্রু", "হারিয়ে", "একা", "মনে পড়ে", "বেদনা", "sad", "cry", "heartbreak", "lonely", "sorry", "miss you", "tears", "pain", "दर्द", "उदास", "रो")
+    val romanticKeys = listOf("ভালোবাস", "প্রিয়", "হৃদয়", "তুমি আমার", "কোমল", "প্রেম", "মায়া", "love", "darling", "sweetheart", "romantic", "tender", "adore", "प्यार", "दिल")
+    val suspenseKeys = listOf("ভয়", "রহস্য", "ভূতের", "অন্ধকার", "আতঙ্ক", "মাঝরাত", "চমকে", "রক্ত", "fear", "scary", "ghost", "dark", "horror", "suspense", "creepy", "whisper", "डर", "भूतिया")
+    val angryKeys = listOf("রাগ", "বিরক্ত", "সহ্য", "ক্ষোভ", "মিথ্যা", "ধোঁকা", "angry", "furious", "hate", "rage", "enough", "stop it", "गुस्सा")
+    val motivatedKeys = listOf("সফল", "স্বপ্ন", "হার মান", "এগিয়ে", "লড়াই", "শক্তি", "জয়", "পারবে", "motivat", "inspire", "dream", "success", "never give up", "strong", "winner", "जीत", "हौसला")
+    val joyfulKeys = listOf("খুশি", "আনন্দ", "হাসি", "উৎসব", "অভিনন্দন", "মজা", "দারুণ", "শুভ জন্মদিন", "happy", "joy", "laugh", "congrat", "birthday", "smile", "celebrate", "खुशी", "बधाई")
+    val excitedKeys = listOf("ওয়াও", "অবিশ্বাস্য", "চমক", "তাড়াতাড়ি", "ফাটাফাটি", "ব্রেকিং", "wow", "amazing", "incredible", "unbelievable", "excited", "awesome", "crazy", "!!")
+    val calmKeys = listOf("শান্ত", "প্রশান্ত", "ঘুম", "নীরব", "ধ্যান", "স্বস্তি", "ধীরে", "peace", "calm", "sleep", "relax", "breathe", "meditat", "quiet", "gentle", "शांति")
+
+    return when {
+        suspenseKeys.any { it in lower } -> EmotionMood.FEARFUL_SUSPENSE
+        sadKeys.any { it in lower } -> EmotionMood.SAD_HEARTFELT
+        romanticKeys.any { it in lower } -> EmotionMood.ROMANTIC_TENDER
+        angryKeys.any { it in lower } -> EmotionMood.ANGRY_INTENSE
+        motivatedKeys.any { it in lower } -> EmotionMood.MOTIVATED_BOLD
+        excitedKeys.any { it in lower } -> EmotionMood.EXCITED_AMAZED
+        joyfulKeys.any { it in lower } -> EmotionMood.JOYFUL
+        calmKeys.any { it in lower } -> EmotionMood.PEACEFUL_CALM
+        text.contains("…") || text.contains("...") -> EmotionMood.SAD_HEARTFELT
+        text.count { it == '!' } >= 2 -> EmotionMood.EXCITED_AMAZED
+        else -> EmotionMood.NATURAL
+    }
+}
+
